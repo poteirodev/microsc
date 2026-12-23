@@ -405,10 +405,34 @@ test("CA-07 | Terminal y salida de vuelta con otra unidad", async () => {
       Date.now() - 60000 * (stops.length - 1) - 1000,
     ],
   ]);
-  await call(first, { action: "terminal", bus: a.id });
-  const code = (await call(user)).trips[0].passes[0].code;
+  const getWindow = async () =>
+    (await call(first)).buses.find((v) => v.id === a.id).live.terminal;
+  const event = await getWindow();
+  assert.equal(event.until - event.start, 120000);
+  assert.equal((await getWindow()).start, event.start);
+  await db.query([
+    ["UPDATE VIAJE SET inicio=inicio-120000 WHERE fin IS NULL"],
+    [
+      "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
+      Date.now() - 60000 * (stops.length - 1) - 121000,
+    ],
+  ]);
+  assert.equal(await getWindow(), undefined);
+  await call(first, { action: "terminal", bus: a.id, start: event.start }, 400);
+  await db.query([
+    [
+      "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
+      Date.now() - 60000 * (stops.length - 1) - 90000,
+    ],
+  ]);
+  const late = await getWindow();
+  assert.equal(late.dir, "ida");
+  await call(first, { action: "terminal", bus: a.id, start: late.start });
+  assert.equal(await getWindow(), undefined);
+  await call(first, { action: "terminal", bus: a.id, start: late.start }, 400);
+  const code = (await call(user)).trips.find((t) => !t.ended).passes[0].code;
   await call(second, { action: "redeem", bus: b.id, code });
-  const trip = (await call(user)).trips[0];
+  const trip = (await call(user)).trips.find((t) => !t.ended);
   assert.equal(trip.direction, "vuelta");
   await call(user, { action: "finish", trip: trip.id, version: trip.version });
 });
@@ -479,6 +503,18 @@ test("CA-09 | GPS del conductor asignado, llegada y retiro de la ubicación", as
   assert.ok((await call(user)).buses.some((b) => b.live.virtual && b.live.pos));
   await call(admin, { action: "simulate", on: false });
   assert.equal((await bus()).live.here, 101);
+  const end = (await call(user)).lines.find((l) => l.id === 8).ida.at(-1).id;
+  const coords = JSON.parse(readFileSync("public/santacruz.json", "utf8"))
+    .points[end];
+  const gpsEnd = { ...pos, lat: coords[0], lon: coords[1] };
+  await call(first, gpsEnd);
+  const arrival = (await bus()).live.terminal;
+  assert.equal(arrival.stop, end);
+  await call(first, gpsEnd);
+  assert.equal((await bus()).live.terminal.start, arrival.start);
+  await call(first, { action: "terminal", bus: a.id, start: arrival.start });
+  await call(first, gpsEnd);
+  assert.equal((await bus()).live.terminal, undefined);
   await call(first, { ...pos, stop: true });
   assert.equal((await bus()).live.pos, undefined);
 });

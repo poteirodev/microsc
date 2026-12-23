@@ -29,6 +29,12 @@ export interface Bus {
     received?: number;
     simulated: boolean;
     virtual: boolean;
+    terminal?: {
+      start: number;
+      until: number;
+      dir: "ida" | "vuelta";
+      stop: number;
+    };
     waiting?: boolean;
     dir?: "ida" | "vuelta";
     pos?: [number, number];

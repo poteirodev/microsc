@@ -107,6 +107,43 @@ export function boardingWindow(ticket, b, line, state, now) {
   } else return;
   return { opens, leaves, closes: Math.min(ticket.until, leaves + grace) };
 }
+// La parada simulada dura menos que el plazo del conductor.
+export function terminalWindow(line, b, state, now) {
+  const m = b.live;
+  if (!line || m.issue || !available(b) || m.waiting) return;
+  let event = state.terminals?.[b.id];
+  if (m.simulated && m.phase != null) {
+    const half = (line.ida.length - 1) * leg + dwell;
+    const age = Math.round(((m.phase + dwell) % half) * 1000);
+    const dir =
+      m.phase % half >= half - dwell
+        ? m.dir
+        : m.dir === "ida"
+          ? "vuelta"
+          : "ida";
+    const start = now - age;
+    if (start < (state.dispatch[b.id]?.start || state.start)) return;
+    event = { start, dir, stop: line[dir].at(-1).id };
+  } else if (
+    !event ||
+    event.driver !== b.driver ||
+    !b.linked ||
+    event.stop !== line[event.dir].at(-1).id
+  )
+    return;
+  if (
+    now < event.start ||
+    now >= event.start + 120000 ||
+    state.closedRuns?.[b.id] === event.start
+  )
+    return;
+  return {
+    start: event.start,
+    until: event.start + 120000,
+    dir: event.dir,
+    stop: event.stop,
+  };
+}
 export async function live(run, data, actor, state, now = Date.now()) {
   data.sampled = now;
   for (const t of data.trips) {
@@ -184,6 +221,7 @@ export async function live(run, data, actor, state, now = Date.now()) {
       free: 18 - taken - held,
       issue,
     };
+    b.live.terminal = terminalWindow(line, b, state, now);
     if (issue) {
       delete b.live.pos;
       delete b.live.here;
@@ -258,6 +296,7 @@ export async function operate(
     state.start = p.on ? now : 0;
 
     state.dispatch = {};
+    state.closedRuns = {};
   } else if (p.action === "dispatch") {
     ensure(
       m?.simulated && available(b) && !issue,
@@ -286,6 +325,25 @@ export async function operate(
       );
       const previous = state.gps[b.id];
       const here = locate(line, p.direction, 0, point([p.lat, p.lon])).here;
+      if (here === line[p.direction].at(-1).id) {
+        const prev = state.terminals?.[b.id];
+        if (
+          !prev ||
+          prev.driver !== b.driver ||
+          prev.dir !== p.direction ||
+          prev.stop !== here ||
+          (previous?.last &&
+            previous.last.stop !== here &&
+            now - prev.start >= 120000)
+        ) {
+          (state.terminals ??= {})[b.id] = {
+            driver: b.driver,
+            dir: p.direction,
+            stop: here,
+            start: now,
+          };
+        }
+      }
       state.gps[b.id] = {
         last: here
           ? { stop: here, time: now }
@@ -346,19 +404,28 @@ export async function operate(
     return false;
   } else if (p.action === "accident" || p.action === "terminal") {
     const crash = p.action === "accident";
-    ensure(
-      !issue && m.pickup && available(b),
-      "Falta ubicación válida en la ruta.",
-    );
-    if (crash) m.here = m.pickup;
-    if (!crash)
+    ensure(!issue && available(b), "Unidad no disponible.");
+    const terminal = m.terminal;
+    if (crash) {
+      ensure(m.pickup, "Falta ubicación válida en la ruta.");
+      m.here = m.pickup;
+    } else {
       ensure(
-        line[m.dir].at(-1).id === m.here,
-        "Aún no llegaste a la terminal.",
+        terminal && (p.start === undefined || p.start === terminal.start),
+        "Confirmá dentro de los dos minutos posteriores a la llegada.",
       );
+    }
+    const stop = crash ? m.here : terminal.stop;
     const affected = active.filter(
       (t) =>
-        !t.passes.some((q) => !q.used && !q.cancelled) && t.direction === m.dir,
+        !t.passes.some((q) => !q.used && !q.cancelled) &&
+        (crash
+          ? t.direction === m.dir
+          : t.direction === terminal.dir &&
+            t.target === stop &&
+            (t.returnTrip || t.target !== t.destination) &&
+            Math.max(t.started, ...t.passes.map((q) => q.used || 0)) <=
+              terminal.start),
     );
     if (crash) {
       state.cases[b.id] = {
@@ -373,13 +440,13 @@ export async function operate(
     let count = 0;
     for (const t of affected) {
       const stops = line[t.direction].map((s) => s.id),
-        i = stops.indexOf(m.here);
+        i = stops.indexOf(stop);
       if (
         crash &&
         (i < stops.indexOf(t.boarding) || i >= stops.indexOf(t.target))
       )
         continue;
-      if (!crash && t.target !== m.here) continue;
+
       if (!crash && t.target === t.destination) {
         if (!t.returnTrip) continue;
         const reverse = t.direction === "ida" ? "vuelta" : "ida";
@@ -387,11 +454,23 @@ export async function operate(
           !data.buses.some(
             (v) =>
               v.id !== b.id &&
+              available(v) &&
+              !v.live.virtual &&
+              !v.live.issue &&
               v.line === b.line &&
               v.live.dir === reverse &&
-              v.live.here === m.here &&
+              v.live.here === stop &&
               v.live.free > 0,
           )
+        )
+          continue;
+        if (
+          !replacements(
+            data,
+            { ...t, destination: t.boarding },
+            stop,
+            "Fin de ruta",
+          ).length
         )
           continue;
         delete state.returns[t.id];
@@ -400,7 +479,7 @@ export async function operate(
           ["UPDATE VIAJE SET destino=? WHERE id_viaje=?", t.destination, t.id],
         ]);
       }
-      if (!crash && !replacements(data, t, m.here, "Fin de ruta").length)
+      if (!crash && !replacements(data, t, stop, "Fin de ruta").length)
         continue;
       await run(
         await travelChanges(
@@ -412,7 +491,7 @@ export async function operate(
             bus: b.id,
             trip: t.id,
             version: t.version,
-            stop: m.here,
+            stop,
             reason: crash ? "Accidente" : "Fin de ruta",
           },
           "",
@@ -421,8 +500,14 @@ export async function operate(
       );
       count++;
     }
-    if (!crash)
-      ensure(count, "No hay pasajeros con conexión y micro en espera.");
+    if (!crash) {
+      ensure(
+        !affected.length || count,
+        "Todavía no hay otro micro compatible en espera con espacio. Volvé a intentar antes de que termine el contador.",
+      );
+      if (count === affected.length)
+        (state.closedRuns ??= {})[b.id] = terminal.start;
+    }
   } else if (p.action === "confirm" || p.action === "restore") {
     const confirm = p.action === "confirm";
     ensure(

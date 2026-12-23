@@ -137,6 +137,74 @@ export function Fleet() {
     </section>
   );
 }
+function Terminal({ bus }: { bus: Bus }) {
+  const { data, busy, save } = useMicro();
+  const m = bus.live,
+    event = m.terminal!;
+  const [clock, tick] = useState(() => performance.now());
+  useEffect(() => {
+    const timer = setInterval(() => tick(performance.now()), 250);
+    return () => clearInterval(timer);
+  }, []);
+  const left = Math.min(
+    120,
+    Math.ceil(
+      (event.until -
+        data.sampled -
+        Math.max(0, clock - (m.received ?? clock))) /
+        1000,
+    ),
+  );
+  if (left <= 0) return null;
+  const waiting = data.trips.filter(
+    (t) =>
+      t.bus === bus.id &&
+      t.direction === event.dir &&
+      t.target === event.stop &&
+      (t.returnTrip || t.target !== t.destination) &&
+      !t.passes.some((q) => !q.used && !q.cancelled) &&
+      Math.max(t.started, ...t.passes.map((q) => q.used || 0)) <= event.start,
+  ).length;
+  return (
+    <section className="arrival stack">
+      <div className="arrivalCard">
+        <BusFront size={26} />
+        <div>
+          <strong>Fin de {event.dir}</strong>
+          <small>{data.stops.find((s) => s.id === event.stop)?.name}</small>
+        </div>
+        <strong
+          role="timer"
+          style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums" }}
+        >
+          {String(Math.floor(left / 60)).padStart(2, "0")}:
+          {String(left % 60).padStart(2, "0")}
+        </strong>
+      </div>
+      <small>
+        {waiting
+          ? "Transbordos pendientes · " +
+            waiting +
+            " · El QR requiere otro micro compatible con espacio en la terminal."
+          : "Sin transbordos pendientes"}
+      </small>
+      <button
+        className="primary"
+        disabled={busy}
+        onClick={() =>
+          save(
+            { action: "terminal", bus: bus.id, start: event.start },
+            waiting ? "Pases disponibles emitidos" : "Recorrido finalizado",
+          )
+        }
+      >
+        {waiting
+          ? "Finalizar y activar transbordos"
+          : "Confirmar fin de recorrido"}
+      </button>
+    </section>
+  );
+}
 export function Drive({ bus: b }: { bus: Bus }) {
   const { data, save, busy } = useMicro(),
     m = b.live;
@@ -234,6 +302,7 @@ export function Drive({ bus: b }: { bus: Bus }) {
       <h2>
         <BusFront size={20} /> Modo conducción
       </h2>
+      {m.terminal && <Terminal key={m.terminal.start} bus={b} />}
       <Space bus={b} />
       <small>
         {m.simulated ? "Simulación" : m.pos ? "GPS activo" : "Sin ubicación"} ·{" "}
@@ -296,17 +365,6 @@ export function Drive({ bus: b }: { bus: Bus }) {
         </strong>
       ) : (
         <>
-          {m.here === route.at(-1)?.id && (
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() =>
-                save({ action: "terminal", bus: b.id }, "Pases emitidos")
-              }
-            >
-              Activar transbordos en terminal
-            </button>
-          )}
           <button
             className="lightBtn"
             disabled={!pickup || busy}
