@@ -1,0 +1,946 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "7d3697d3-bcc4-495a-b157-81b2def3372c",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "ADMINISTRADOR": {
+      "name": "ADMINISTRADOR",
+      "columns": {
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ADMINISTRADOR_id_usuario_USUARIO_id_usuario_fk": {
+          "name": "ADMINISTRADOR_id_usuario_USUARIO_id_usuario_fk",
+          "tableFrom": "ADMINISTRADOR",
+          "tableTo": "USUARIO",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "CONDUCTOR": {
+      "name": "CONDUCTOR",
+      "columns": {
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "licencia": {
+          "name": "licencia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "CONDUCTOR_licencia_unique": {
+          "name": "CONDUCTOR_licencia_unique",
+          "columns": [
+            "licencia"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "CONDUCTOR_id_usuario_USUARIO_id_usuario_fk": {
+          "name": "CONDUCTOR_id_usuario_USUARIO_id_usuario_fk",
+          "tableFrom": "CONDUCTOR",
+          "tableTo": "USUARIO",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "DENUNCIA_COBRO": {
+      "name": "DENUNCIA_COBRO",
+      "columns": {
+        "id_reporte": {
+          "name": "id_reporte",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "monto_cobrado": {
+          "name": "monto_cobrado",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "monto_oficial": {
+          "name": "monto_oficial",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "DENUNCIA_COBRO_id_reporte_REPORTE_id_reporte_fk": {
+          "name": "DENUNCIA_COBRO_id_reporte_REPORTE_id_reporte_fk",
+          "tableFrom": "DENUNCIA_COBRO",
+          "tableTo": "REPORTE",
+          "columnsFrom": [
+            "id_reporte"
+          ],
+          "columnsTo": [
+            "id_reporte"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "montos_validos": {
+          "name": "montos_validos",
+          "value": "\"DENUNCIA_COBRO\".\"monto_cobrado\" >= 0 and \"DENUNCIA_COBRO\".\"monto_oficial\" >= 0"
+        }
+      }
+    },
+    "DETALLE_RECORRIDO": {
+      "name": "DETALLE_RECORRIDO",
+      "columns": {
+        "id_recorrido": {
+          "name": "id_recorrido",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_parada": {
+          "name": "id_parada",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "DETALLE_RECORRIDO_id_recorrido_RECORRIDO_id_recorrido_fk": {
+          "name": "DETALLE_RECORRIDO_id_recorrido_RECORRIDO_id_recorrido_fk",
+          "tableFrom": "DETALLE_RECORRIDO",
+          "tableTo": "RECORRIDO",
+          "columnsFrom": [
+            "id_recorrido"
+          ],
+          "columnsTo": [
+            "id_recorrido"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "DETALLE_RECORRIDO_id_parada_PARADA_id_parada_fk": {
+          "name": "DETALLE_RECORRIDO_id_parada_PARADA_id_parada_fk",
+          "tableFrom": "DETALLE_RECORRIDO",
+          "tableTo": "PARADA",
+          "columnsFrom": [
+            "id_parada"
+          ],
+          "columnsTo": [
+            "id_parada"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "DETALLE_RECORRIDO_id_recorrido_orden_pk": {
+          "columns": [
+            "id_recorrido",
+            "orden"
+          ],
+          "name": "DETALLE_RECORRIDO_id_recorrido_orden_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "orden_positivo": {
+          "name": "orden_positivo",
+          "value": "\"DETALLE_RECORRIDO\".\"orden\">0"
+        }
+      }
+    },
+    "ESTUDIANTE": {
+      "name": "ESTUDIANTE",
+      "columns": {
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "acreditacion": {
+          "name": "acreditacion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ESTUDIANTE_id_usuario_PASAJERO_id_usuario_fk": {
+          "name": "ESTUDIANTE_id_usuario_PASAJERO_id_usuario_fk",
+          "tableFrom": "ESTUDIANTE",
+          "tableTo": "PASAJERO",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "HORARIO": {
+      "name": "HORARIO",
+      "columns": {
+        "id_horario": {
+          "name": "id_horario",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_linea": {
+          "name": "id_linea",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hora_inicio": {
+          "name": "hora_inicio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hora_fin": {
+          "name": "hora_fin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dias_servicio": {
+          "name": "dias_servicio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actualizado": {
+          "name": "actualizado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "HORARIO_id_linea_dias_servicio_unique": {
+          "name": "HORARIO_id_linea_dias_servicio_unique",
+          "columns": [
+            "id_linea",
+            "dias_servicio"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "HORARIO_id_linea_LINEA_id_linea_fk": {
+          "name": "HORARIO_id_linea_LINEA_id_linea_fk",
+          "tableFrom": "HORARIO",
+          "tableTo": "LINEA",
+          "columnsFrom": [
+            "id_linea"
+          ],
+          "columnsTo": [
+            "id_linea"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "franja": {
+          "name": "franja",
+          "value": "\"HORARIO\".\"hora_inicio\" < \"HORARIO\".\"hora_fin\""
+        }
+      }
+    },
+    "INCIDENTE": {
+      "name": "INCIDENTE",
+      "columns": {
+        "id_reporte": {
+          "name": "id_reporte",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo_incidente": {
+          "name": "tipo_incidente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ubicacion": {
+          "name": "ubicacion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "INCIDENTE_id_reporte_REPORTE_id_reporte_fk": {
+          "name": "INCIDENTE_id_reporte_REPORTE_id_reporte_fk",
+          "tableFrom": "INCIDENTE",
+          "tableTo": "REPORTE",
+          "columnsFrom": [
+            "id_reporte"
+          ],
+          "columnsTo": [
+            "id_reporte"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "LINEA": {
+      "name": "LINEA",
+      "columns": {
+        "id_linea": {
+          "name": "id_linea",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "numero": {
+          "name": "numero",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actualizado": {
+          "name": "actualizado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "LINEA_numero_unique": {
+          "name": "LINEA_numero_unique",
+          "columns": [
+            "numero"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "MICRO": {
+      "name": "MICRO",
+      "columns": {
+        "id_micro": {
+          "name": "id_micro",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_linea": {
+          "name": "id_linea",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_conductor": {
+          "name": "id_conductor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "placa": {
+          "name": "placa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "codigo": {
+          "name": "codigo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estado_servicio": {
+          "name": "estado_servicio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actualizado": {
+          "name": "actualizado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "MICRO_id_conductor_unique": {
+          "name": "MICRO_id_conductor_unique",
+          "columns": [
+            "id_conductor"
+          ],
+          "isUnique": true
+        },
+        "MICRO_placa_unique": {
+          "name": "MICRO_placa_unique",
+          "columns": [
+            "placa"
+          ],
+          "isUnique": true
+        },
+        "MICRO_codigo_unique": {
+          "name": "MICRO_codigo_unique",
+          "columns": [
+            "codigo"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "MICRO_id_linea_LINEA_id_linea_fk": {
+          "name": "MICRO_id_linea_LINEA_id_linea_fk",
+          "tableFrom": "MICRO",
+          "tableTo": "LINEA",
+          "columnsFrom": [
+            "id_linea"
+          ],
+          "columnsTo": [
+            "id_linea"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "MICRO_id_conductor_CONDUCTOR_id_usuario_fk": {
+          "name": "MICRO_id_conductor_CONDUCTOR_id_usuario_fk",
+          "tableFrom": "MICRO",
+          "tableTo": "CONDUCTOR",
+          "columnsFrom": [
+            "id_conductor"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "estado_valido": {
+          "name": "estado_valido",
+          "value": "\"MICRO\".\"estado_servicio\" in ('En servicio','Fuera de servicio')"
+        }
+      }
+    },
+    "PARADA": {
+      "name": "PARADA",
+      "columns": {
+        "id_parada": {
+          "name": "id_parada",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ubicacion": {
+          "name": "ubicacion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "x": {
+          "name": "x",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "y": {
+          "name": "y",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "PARADA_nombre_ubicacion_unique": {
+          "name": "PARADA_nombre_ubicacion_unique",
+          "columns": [
+            "nombre",
+            "ubicacion"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "PASAJERO": {
+      "name": "PASAJERO",
+      "columns": {
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "PASAJERO_id_usuario_USUARIO_id_usuario_fk": {
+          "name": "PASAJERO_id_usuario_USUARIO_id_usuario_fk",
+          "tableFrom": "PASAJERO",
+          "tableTo": "USUARIO",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "RECORRIDO": {
+      "name": "RECORRIDO",
+      "columns": {
+        "id_recorrido": {
+          "name": "id_recorrido",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_linea": {
+          "name": "id_linea",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origen": {
+          "name": "origen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "destino": {
+          "name": "destino",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sentido": {
+          "name": "sentido",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actualizado": {
+          "name": "actualizado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "RECORRIDO_id_linea_sentido_unique": {
+          "name": "RECORRIDO_id_linea_sentido_unique",
+          "columns": [
+            "id_linea",
+            "sentido"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "RECORRIDO_id_linea_LINEA_id_linea_fk": {
+          "name": "RECORRIDO_id_linea_LINEA_id_linea_fk",
+          "tableFrom": "RECORRIDO",
+          "tableTo": "LINEA",
+          "columnsFrom": [
+            "id_linea"
+          ],
+          "columnsTo": [
+            "id_linea"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "sentido_valido": {
+          "name": "sentido_valido",
+          "value": "\"RECORRIDO\".\"sentido\" in ('Ida','Vuelta')"
+        }
+      }
+    },
+    "REPORTE": {
+      "name": "REPORTE",
+      "columns": {
+        "id_reporte": {
+          "name": "id_reporte",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_pasajero": {
+          "name": "id_pasajero",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_admin": {
+          "name": "id_admin",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_linea": {
+          "name": "id_linea",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estado_revision": {
+          "name": "estado_revision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'Pendiente'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "REPORTE_id_pasajero_PASAJERO_id_usuario_fk": {
+          "name": "REPORTE_id_pasajero_PASAJERO_id_usuario_fk",
+          "tableFrom": "REPORTE",
+          "tableTo": "PASAJERO",
+          "columnsFrom": [
+            "id_pasajero"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "REPORTE_id_admin_ADMINISTRADOR_id_usuario_fk": {
+          "name": "REPORTE_id_admin_ADMINISTRADOR_id_usuario_fk",
+          "tableFrom": "REPORTE",
+          "tableTo": "ADMINISTRADOR",
+          "columnsFrom": [
+            "id_admin"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "REPORTE_id_linea_LINEA_id_linea_fk": {
+          "name": "REPORTE_id_linea_LINEA_id_linea_fk",
+          "tableFrom": "REPORTE",
+          "tableTo": "LINEA",
+          "columnsFrom": [
+            "id_linea"
+          ],
+          "columnsTo": [
+            "id_linea"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "revision_valida": {
+          "name": "revision_valida",
+          "value": "\"REPORTE\".\"estado_revision\" in ('Pendiente','En revisión','Revisado')"
+        },
+        "asignacion": {
+          "name": "asignacion",
+          "value": "(\"REPORTE\".\"estado_revision\"='Pendiente') = (\"REPORTE\".\"id_admin\" IS NULL)"
+        }
+      }
+    },
+    "TARIFA": {
+      "name": "TARIFA",
+      "columns": {
+        "id_tarifa": {
+          "name": "id_tarifa",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_linea": {
+          "name": "id_linea",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "monto": {
+          "name": "monto",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fuente": {
+          "name": "fuente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vigencia": {
+          "name": "vigencia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "TARIFA_id_linea_tipo_unique": {
+          "name": "TARIFA_id_linea_tipo_unique",
+          "columns": [
+            "id_linea",
+            "tipo"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "TARIFA_id_linea_LINEA_id_linea_fk": {
+          "name": "TARIFA_id_linea_LINEA_id_linea_fk",
+          "tableFrom": "TARIFA",
+          "tableTo": "LINEA",
+          "columnsFrom": [
+            "id_linea"
+          ],
+          "columnsTo": [
+            "id_linea"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "tipo_valido": {
+          "name": "tipo_valido",
+          "value": "\"TARIFA\".\"tipo\" in ('General','Estudiantil','Nocturna')"
+        },
+        "tarifa_positiva": {
+          "name": "tarifa_positiva",
+          "value": "\"TARIFA\".\"monto\" >= 0"
+        }
+      }
+    },
+    "USUARIO": {
+      "name": "USUARIO",
+      "columns": {
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "correo": {
+          "name": "correo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "clave_hash": {
+          "name": "clave_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "USUARIO_correo_unique": {
+          "name": "USUARIO_correo_unique",
+          "columns": [
+            "correo"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
