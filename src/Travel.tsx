@@ -280,7 +280,11 @@ function Plan({
         </small>
         <button
           className="primary"
-          disabled={busy || !bus.live.free || !!bus.live.issue}
+          disabled={
+            busy ||
+            bus.live.free <= (bus.live.support?.count ?? 0) ||
+            !!bus.live.issue
+          }
           onClick={() =>
             save(
               {
@@ -392,6 +396,14 @@ function Pass({
           <strong>{name(data, trip.destination)}</strong>. El cambio de micro
           cuesta <strong>Bs 0,00</strong>.
         </p>
+        {pass.reason === "Accidente" && unit(data, trip.bus).live.issue && (
+          <p role="status">
+            {unit(data, trip.bus).live.issue?.receiver
+              ? "Micro asignado · " +
+                unit(data, unit(data, trip.bus).live.issue!.receiver!).code
+              : "Esperá la asignación de un micro por administración."}
+          </p>
+        )}
         {best ? (
           <>
             <label>

@@ -14,12 +14,25 @@ export function segment(line, direction, from, to) {
   return i >= 0 && j > i ? route.slice(i, j + 1) : [];
 }
 
-export function replacements(data, trip, stop, reason) {
+export function replacements(data, trip, stop, reason, planning = false) {
   const original = data.buses.find((b) => b.id === trip.bus);
   if (!original) return [];
   const choices = [];
   for (const bus of data.buses) {
     if (bus.live?.virtual || !available(bus) || bus.id === original.id)
+      continue;
+    const incident = reason === "Accidente" && original.live?.issue;
+    if (
+      incident &&
+      !planning &&
+      (incident.stage !== "Confirmado" || incident.receiver !== bus.id)
+    )
+      continue;
+    if (
+      bus.live?.support &&
+      bus.live.support.source !== original.id &&
+      bus.live.free <= bus.live.support.count
+    )
       continue;
     const same = bus.line === original.line;
     if (!bus.live && reason === "Fin de ruta" && same) continue;

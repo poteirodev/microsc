@@ -229,6 +229,74 @@ export async function live(run, data, actor, state, now = Date.now()) {
       delete b.live.eta;
     }
   }
+  // Los datos de coordinación se calculan con los viajes aún sin canjear.
+  for (const source of data.buses) {
+    const issue = source.live.issue;
+    if (!issue) continue;
+    const pending = data.trips.filter(
+      (t) =>
+        !t.ended &&
+        t.bus === source.id &&
+        t.passes.some(
+          (p) =>
+            p.reason === "Accidente" &&
+            !p.used &&
+            !p.cancelled &&
+            p.stop === issue.stop,
+        ),
+    );
+    const receiver = data.buses.find((b) => b.id === issue.receiver);
+    if (receiver && pending.length)
+      receiver.live.support = {
+        source: source.id,
+        code: source.code,
+        stop: issue.stop,
+        name: issue.name,
+        count: Math.min(receiver.live.free, pending.length),
+      };
+    source.live.issue = { ...issue, count: pending.length };
+    if (actor.role === "admin") {
+      const choices = [];
+      for (const bus of data.buses) {
+        if (
+          !bus.linked ||
+          bus.live.issue ||
+          bus.live.free <= 0 ||
+          Object.entries(state.cases).some(
+            ([id, c]) =>
+              +id !== source.id &&
+              c.receiver === bus.id &&
+              data.trips.some(
+                (t) =>
+                  !t.ended &&
+                  t.bus === +id &&
+                  t.passes.some(
+                    (p) => !p.used && !p.cancelled && p.reason === "Accidente",
+                  ),
+              ),
+          )
+        )
+          continue;
+        if (
+          pending.length &&
+          pending.every((t) =>
+            replacements(data, t, issue.stop, "Accidente", true).some(
+              (o) => o.bus.id === bus.id,
+            ),
+          )
+        ) {
+          choices.push({
+            id: bus.id,
+            code: bus.code,
+            free: bus.live.free,
+            seconds: bus.live.eta[issue.stop],
+            waiting: !!bus.live.waiting,
+          });
+        }
+      }
+      source.live.issue.choices = choices.sort((a, b) => a.seconds - b.seconds);
+    }
+  }
   if (data.ticket) {
     const bus = data.buses.find((b) => b.id === data.ticket.bus);
     data.window = boardingWindow(
@@ -401,7 +469,10 @@ export async function operate(
       "Ya tenés un ticket o viaje activo.",
     );
     ensure(
-      m?.free > 0 && !issue && (b.linked || m.virtual) && available(b),
+      m?.free > (m?.support?.count || 0) &&
+        !issue &&
+        (b.linked || m.virtual) &&
+        available(b),
       "Micro lleno o no disponible.",
     );
     ensure(
@@ -547,6 +618,34 @@ export async function operate(
       if (count === affected.length)
         (state.closedRuns ??= {})[b.id] = terminal.start;
     }
+  } else if (p.action === "support") {
+    ensure(
+      issue &&
+        issue.time === p.time &&
+        issue.receiver === (p.previous ?? undefined),
+      "El reporte cambió. Revisá la asignación.",
+      409,
+    );
+    const choice = issue.choices?.find((c) => c.id === p.receiver);
+    ensure(
+      choice && issue.count > 0,
+      "La unidad ya no está disponible para este transbordo.",
+      409,
+    );
+    const record = state.cases[b.id];
+    if (record.stage === "Pendiente") {
+      await run([
+        [
+          "UPDATE MICRO SET estado_servicio='Fuera de servicio' WHERE id_micro=?",
+          b.id,
+        ],
+      ]);
+      record.stage = "Confirmado";
+    }
+    record.receiver = choice.id;
+    record.assignedBy = key;
+    if (choice.waiting && choice.seconds > 0)
+      state.dispatch[choice.id].start = now;
   } else if (p.action === "confirm" || p.action === "restore") {
     const confirm = p.action === "confirm";
     ensure(
@@ -555,10 +654,16 @@ export async function operate(
         issue.stage === (confirm ? "Pendiente" : "Confirmado"),
       "El caso cambió.",
     );
-    if (confirm) issue.stage = "Confirmado";
+    if (confirm) state.cases[b.id].stage = "Confirmado";
     else {
+      ensure(!issue.count, "Aún hay pasajeros esperando el transbordo.", 409);
       state.history ??= [];
-      state.history.push({ ...issue, bus: b.id, reviewed: now, admin: key });
+      state.history.push({
+        ...state.cases[b.id],
+        bus: b.id,
+        reviewed: now,
+        admin: key,
+      });
       delete state.cases[b.id];
     }
     await run([

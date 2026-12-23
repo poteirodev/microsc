@@ -50,7 +50,28 @@ export interface Bus {
     held: number;
     scan?: boolean;
     off?: boolean;
-    issue?: { stage: string; name: string; time: number };
+    support?: {
+      source: number;
+      code: string;
+      name: string;
+      stop: number;
+      count: number;
+    };
+    issue?: {
+      stage: string;
+      name: string;
+      time: number;
+      stop: number;
+      receiver?: number;
+      count: number;
+      choices?: Array<{
+        id: number;
+        code: string;
+        free: number;
+        seconds: number;
+        waiting: boolean;
+      }>;
+    };
   };
   linked: boolean;
   id: number;

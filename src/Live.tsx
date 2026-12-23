@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Incident } from "./Incident";
 import { useMicro } from "./App";
 import { type Bus } from "./model";
 import { loadCity, draw, pixel, routeGeometry } from "./Cartography";
@@ -13,12 +14,13 @@ export function eta(s?: number) {
         : Math.ceil(s / 60) + " min";
 }
 export function Space({ bus: b }: { bus: Bus }) {
+  const free = b.live.free - (b.live.support?.count ?? 0);
   return (
     <strong className="capacity">
       {b.live.issue
         ? "Viaje interrumpido"
-        : b.live.free
-          ? b.live.free + " de 18 libres"
+        : free
+          ? free + " de 18 libres"
           : "Micro lleno"}
     </strong>
   );
@@ -47,36 +49,17 @@ export function Fleet() {
           ? "Simulación activa · Los micros con GPS mantienen su ubicación real"
           : "GPS de conductores · Simulación apagada"}
       </small>
-      {units.map((u) => {
-        const i = u.live.issue;
-        return (
-          i && (
-            <div className="warning stack" key={u.id}>
-              Accidente · {u.code}{" "}
-              {u.live.simulated ? "SIM" : u.live.pos ? "GPS" : ""} · {i.name} ·{" "}
-              {i.stage}
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() =>
-                  save(
-                    {
-                      action: i.stage === "Pendiente" ? "confirm" : "restore",
-                      bus: u.id,
-                      time: i.time,
-                    },
-                    "Estado actualizado",
-                  )
-                }
-              >
-                {i.stage === "Pendiente"
-                  ? "Confirmar y dejar fuera de servicio"
-                  : "Marcar como revisado y rehabilitar"}
-              </button>
-            </div>
-          )
-        );
-      })}
+      {units
+        .filter((u) => u.live.issue)
+        .map((u) => (
+          <Incident
+            key={u.id + "-" + u.live.issue!.time}
+            bus={u}
+            data={data}
+            busy={busy}
+            save={save}
+          />
+        ))}
       {b && (
         <>
           <label>
@@ -118,7 +101,7 @@ export function Fleet() {
                 className={
                   i < b.live.taken
                     ? "aboard"
-                    : i < 18 - b.live.free
+                    : i < 18 - b.live.free + (b.live.support?.count ?? 0)
                       ? "held"
                       : ""
                 }
@@ -130,7 +113,8 @@ export function Fleet() {
           </div>
           <small>
             Vino · {b.live.taken} a bordo　 Rosa · {b.live.held} reservas　 Gris
-            · {b.live.free} libres
+            · {b.live.support?.count ?? 0} para transbordo ·{" "}
+            {b.live.free - (b.live.support?.count ?? 0)} libres
           </small>
         </>
       )}
@@ -302,6 +286,22 @@ export function Drive({ bus: b }: { bus: Bus }) {
       <h2>
         <BusFront size={20} /> Modo conducción
       </h2>
+      {m.support && (
+        <div role="alert" className="warning stack">
+          <strong>Apoyo al micro {m.support.code}</strong>
+          <span>
+            Recogé a los pasajeros en {m.support.name} · {m.support.count} cupos
+            reservados
+          </span>
+          <strong>
+            {m.here === m.support.stop
+              ? "En parada · Escaneá los QR"
+              : m.eta?.[m.support.stop] != null
+                ? "Llegada estimada · " + eta(m.eta[m.support.stop])
+                : "Revisá tu ubicación y sentido"}
+          </strong>
+        </div>
+      )}
       {m.terminal && <Terminal key={m.terminal.start} bus={b} />}
       <Space bus={b} />
       <small>

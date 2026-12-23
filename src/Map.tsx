@@ -561,8 +561,8 @@ function Vehicle({
 }) {
   const marker = useRef<HTMLSpanElement>(null);
   const camera = useRef(view);
-  const { pos, phase, received, simulated, dir, free, waiting, here } =
-    bus.live;
+  const { pos, phase, received, simulated, dir, waiting, here } = bus.live;
+  const free = bus.live.free - (bus.live.support?.count ?? 0);
   const routeKey = JSON.stringify([
     line.ida.map((s) => s.id),
     line.vuelta.map((s) => s.id),

@@ -20,6 +20,7 @@ const allow = {
   usuario: ["alight", "buy", "cancel", "report", "board", "finish", "favorite"],
   conductor: ["status", "gps", "accident", "terminal", "reissue", "redeem"],
   admin: [
+    "support",
     "simulate",
     "dispatch",
     "confirm",

@@ -284,7 +284,7 @@ test("CA-04 | Accidente en Segundo Anillo. Pase privado y canje único en otro m
   const ref = { bus: a.id, time: unit.live.issue.time };
   await call(admin, { ...ref, action: "confirm" });
   await call(first, { action: "status", id: a.id, state: "En servicio" }, 409);
-  await call(admin, { ...ref, action: "restore" });
+  await call(admin, { ...ref, action: "restore" }, 409);
   await db.query([
     [
       "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
@@ -294,6 +294,19 @@ test("CA-04 | Accidente en Segundo Anillo. Pase privado y canje único en otro m
           69000),
     ],
   ]);
+  const support = { ...ref, action: "support", receiver: b.id };
+  await call(first, support, 403);
+  await call(admin, { ...support, receiver: a.id }, 409);
+  assert.ok(!(await call(second)).buses.find((x) => x.id === b.id).live.scan);
+  const report = (await call(admin)).buses.find((x) => x.id === a.id).live
+    .issue;
+  assert.equal(report.count, 1);
+  assert.ok(report.choices.some((c) => c.id === b.id));
+  await call(admin, support);
+  await call(admin, support, 409);
+  const assigned = (await call(second)).buses.find((x) => x.id === b.id).live;
+  assert.equal(assigned.support.source, a.id);
+  assert.ok(assigned.scan);
   assert.equal(driver.trips[0].passes[0].code, null);
   const ticket = (await call(user)).trips[0].passes[0];
   assert.equal(ticket.code.length, 10);
@@ -301,6 +314,7 @@ test("CA-04 | Accidente en Segundo Anillo. Pase privado y canje único en otro m
   const redeem = { action: "redeem", code: "MSC1-" + ticket.code, bus: b.id };
   await call(user, redeem, 403);
   await call(second, redeem);
+  await call(admin, { ...ref, action: "restore" });
   await call(second, redeem, 400);
   assert.deepEqual((await call(first)).trips, []);
   const next = (await call(user)).trips[0];

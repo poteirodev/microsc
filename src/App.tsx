@@ -1,4 +1,5 @@
 "use client";
+import { IncidentAlert } from "./Incident";
 import { Destination, Arrival, enableChime } from "./Arrival";
 import React, {
   createContext,
@@ -433,6 +434,14 @@ export default function App({ children }: { children: React.ReactNode }) {
             notify("Contraseña actualizada");
             refresh();
           }}
+        />
+      )}
+      {data.me.role === "admin" && (
+        <IncidentAlert
+          data={data}
+          busy={busy}
+          save={save}
+          error={warning || error}
         />
       )}
       {data.me.role === "usuario" && (
