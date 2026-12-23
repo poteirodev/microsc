@@ -1,0 +1,393 @@
+import { readFileSync } from "node:fs";
+import { point, routeGeometry } from "../src/Cartography.ts";
+import { ensure } from "./accounts.mjs";
+import { travelChanges } from "./transfers.mjs";
+import { replacements, itinerary, available } from "./planner.mjs";
+let city;
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function locate(line, dir, time, gps) {
+  city ??= JSON.parse(
+    readFileSync(process.cwd() + "/public/santacruz.json", "utf8"),
+  );
+  const stops = line[dir],
+    { points, pins } = routeGeometry(
+      city,
+      stops.map((s) => s.id),
+    );
+  if (!points.length) return {};
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++)
+    lengths.push(lengths[i - 1] + distance(points[i], points[i - 1]));
+  function nearest(pos) {
+    let best = Infinity,
+      d = 0;
+    for (let j = 1; j < points.length; j++) {
+      const [x, y] = points[j - 1],
+        dx = points[j][0] - x,
+        dy = points[j][1] - y;
+      const t = Math.max(
+        0,
+        Math.min(
+          1,
+          ((pos[0] - x) * dx + (pos[1] - y) * dy) / (dx * dx + dy * dy || 1),
+        ),
+      );
+      const gap = distance(pos, [x + t * dx, y + t * dy]);
+      if (gap < best) {
+        best = gap;
+        d = lengths[j - 1] + t * (lengths[j] - lengths[j - 1]);
+      }
+    }
+    return { d, best };
+  }
+  const at = pins.map((p) => nearest(p).d);
+  let index = Math.floor(time / 60),
+    step = time % 60;
+  let d =
+    at[index] +
+    Math.max(0, (step - 35) / 25) * ((at[index + 1] ?? at[index]) - at[index]);
+  let here = step < 35 ? index : -1;
+  if (gps) {
+    const match = nearest(gps);
+    if (match.best > 110) return { pos: gps, off: true, dir };
+    d = match.d;
+    here = pins.findIndex((p) => distance(p, gps) <= 65);
+  }
+  const posAt = (n) => {
+    const j = lengths.findIndex((l) => l >= n);
+    if (j < 1) return j === 0 ? points[0] : points.at(-1);
+    const t = (n - lengths[j - 1]) / (lengths[j] - lengths[j - 1] || 1);
+    return points[j].map((x, k) => x * t + points[j - 1][k] * (1 - t));
+  };
+  const eta = {};
+  stops.forEach((s, i) => {
+    if (i === here) eta[s.id] = 0;
+    else if (gps ? at[i] > d + 5 : i > index)
+      eta[s.id] = Math.ceil(gps ? (at[i] - d) / 5.55 : i * 60 - time);
+  });
+  const next = stops.find((s) => eta[s.id] > 0);
+  let turn = "Seguí por el recorrido marcado";
+  for (let i = 1; i <= 250; i += 10) {
+    const a = posAt(Math.max(d, d + i - 25)),
+      b = posAt(d + i),
+      c = posAt(d + i + 25);
+    const x = b[0] - a[0],
+      y = b[1] - a[1],
+      u = c[0] - b[0],
+      v = c[1] - b[1];
+    const angle = Math.atan2(x * v - y * u, x * u + y * v);
+    if (Math.abs(angle) > 0.6) {
+      turn =
+        "En " +
+        (Math.round(i / 10) * 10 || 10) +
+        " m, girá a la " +
+        (angle > 0 ? "derecha" : "izquierda");
+      break;
+    }
+  }
+  return {
+    pickup: stops[here]?.id || next?.id,
+    dir,
+    pos: gps || posAt(d),
+    here: stops[here]?.id,
+    eta,
+    next: next?.name,
+    seconds: eta[next?.id],
+    turn,
+  };
+}
+export async function live(run, data, actor, state) {
+  const now = Date.now();
+  state.tickets ??= {};
+  state.dispatch ??= {};
+  state.gps ??= {};
+  state.cases ??= {};
+  data.sim = !!state.start;
+  for (const [k, t] of Object.entries(state.tickets))
+    if (t.until <= now) delete state.tickets[k];
+  const tickets = Object.values(state.tickets).filter((t) => t.until > now);
+  data.ticket =
+    state.tickets[actor.id]?.until > now ? state.tickets[actor.id] : null;
+  for (const b of data.buses) {
+    const line = data.lines.find((l) => l.id === b.line);
+    const issue = state.cases[b.id];
+    const taken = data.trips.filter((t) => !t.ended && t.bus === b.id).length;
+    const held = tickets.filter((t) => t.bus === b.id).length;
+    let loc = {};
+    if (b.linked && available(b) && line) {
+      const gps = state.gps[b.id];
+      if (data.sim) {
+        const n = line.ida.length,
+          offset = data.buses
+            .filter((m) => m.line === b.line && m.linked)
+            .indexOf(b);
+        const dispatch = state.dispatch[b.id];
+        const phase = dispatch
+          ? ((dispatch.dir === "ida" ? 0 : n * 60) +
+              (dispatch.start ? (now - dispatch.start) / 1000 : 0)) %
+            (n * 120)
+          : ((now - state.start) / 1000 + n * 120 * 50 - offset * 67) %
+            (2 * n * 60);
+        loc = locate(line, phase < n * 60 ? "ida" : "vuelta", phase % (n * 60));
+        loc.waiting = dispatch?.start === 0;
+        loc.schedule = {};
+        for (const direction of ["ida", "vuelta"])
+          loc.schedule[direction] = Object.fromEntries(
+            line[direction].map((s, i) => [
+              s.id,
+              loc.dir === direction && s.id === loc.here
+                ? 0
+                : Math.ceil(
+                    (i * 60 +
+                      (direction === "ida" ? 0 : n * 60) -
+                      phase +
+                      120 * n) %
+                      (120 * n),
+                  ),
+            ]),
+          );
+      } else if (gps?.driver === b.driver && now - gps.time < 30000)
+        loc = locate(line, gps.dir, 0, gps.pos);
+    }
+    if (loc.waiting) {
+      loc.schedule = { [loc.dir]: { [loc.here]: 0 } };
+      delete loc.seconds;
+    }
+    b.live = { ...loc, taken, held, free: 18 - taken - held, issue };
+    if (issue) {
+      delete b.live.pos;
+      delete b.live.here;
+      delete b.live.eta;
+    }
+  }
+  for (const t of data.trips) {
+    if (t.ended) continue;
+    for (const p of t.passes.filter(
+      (p) => !p.used && !p.cancelled && p.expires > now,
+    )) {
+      for (const o of replacements(data, t, p.stop, p.reason)) {
+        if (o.bus.live.here === p.stop) o.bus.live.scan = true;
+      }
+    }
+  }
+  return data;
+}
+export async function operate(run, data, actor, state, p) {
+  const now = Date.now(),
+    key = actor.id;
+  const b = data.buses.find(
+    (m) =>
+      m.id === (p.action === "bus" || p.action === "status" ? p.id : p.bus),
+  );
+  const m = b?.live,
+    line = data.lines.find((l) => l.id === b?.line);
+  const active = data.trips.filter((t) => !t.ended && t.bus === b?.id);
+  const ticket = data.ticket;
+  const issue = m?.issue;
+  if (p.action === "account" && p.role !== "usuario")
+    ensure(
+      !state.tickets[p.id],
+      "Cancelá la reserva antes de cambiar el rol.",
+      409,
+    );
+  if (p.action === "bus" && m && (m.taken || m.held))
+    ensure(
+      b.line === p.line && b.driver === p.driver,
+      "La unidad tiene viajes o reservas.",
+      409,
+    );
+  if (p.action === "line" && p.id)
+    ensure(
+      !data.buses.some(
+        (u) => u.line === p.id && (u.live.taken || u.live.held || u.live.issue),
+      ),
+      "La línea tiene viajes, reservas o incidentes pendientes.",
+      409,
+    );
+  if (["status", "bus"].includes(p.action))
+    ensure(!issue, "La unidad requiere revisión administrativa.", 409);
+  if (p.action === "simulate") {
+    ensure(typeof p.on === "boolean");
+    state.start = p.on ? now : 0;
+    state.gps = {};
+    state.dispatch = {};
+  } else if (p.action === "dispatch") {
+    ensure(
+      data.sim && b?.linked && available(b) && !issue,
+      "Revisá la unidad y la simulación.",
+    );
+    if (p.dir === "start") {
+      ensure(m.waiting);
+      state.dispatch[b.id].start = now;
+    } else {
+      ensure(
+        !m.taken && !m.held && ["ida", "vuelta"].includes(p.dir),
+        "Elegí una unidad sin pasajeros ni reservas.",
+      );
+      state.dispatch[b.id] = { dir: p.dir, start: 0 };
+    }
+  } else if (p.action === "gps") {
+    ensure(!data.sim, "Desactivá la simulación primero.");
+    if (p.stop) delete state.gps[b.id];
+    else {
+      ensure(
+        ["ida", "vuelta"].includes(p.direction) &&
+          Number.isFinite(p.lat) &&
+          Number.isFinite(p.lon) &&
+          Math.abs(p.lat) <= 90 &&
+          Math.abs(p.lon) <= 180,
+      );
+      state.gps[b.id] = {
+        driver: b.driver,
+        time: now,
+        dir: p.direction,
+        pos: point([p.lat, p.lon]),
+      };
+    }
+  } else if (p.action === "buy") {
+    ensure(
+      !ticket && !data.trips.some((t) => t.mine && !t.ended),
+      "Ya tenés un ticket o viaje activo.",
+    );
+    ensure(
+      m?.free > 0 && !issue && b.linked && available(b),
+      "Micro lleno o no disponible.",
+    );
+    ensure(
+      ["ida", "vuelta"].includes(p.direction) &&
+        itinerary(data, b, p.direction, p.origin, p.destination) &&
+        Object.hasOwn(line.fares, p.category),
+      "Tramo inválido.",
+    );
+    state.tickets[key] = {
+      bus: b.id,
+      direction: p.direction,
+      origin: p.origin,
+      destination: p.destination,
+      category: p.category,
+      amount: line.fares[p.category],
+      until: now + 3600000,
+    };
+  } else if (p.action === "cancel") delete state.tickets[key];
+  else if (p.action === "board") {
+    ensure(
+      ticket &&
+        ticket.bus === b?.id &&
+        m.here === ticket.origin &&
+        m.dir === ticket.direction &&
+        !issue,
+      "Esperá al micro en tu parada.",
+      409,
+    );
+    ensure(
+      line.fares[ticket.category] === ticket.amount,
+      "Cambió la tarifa. Cancelá y comprá de nuevo.",
+    );
+    Object.assign(p, ticket);
+    delete state.tickets[key];
+    return false;
+  } else if (p.action === "accident" || p.action === "terminal") {
+    const crash = p.action === "accident";
+    ensure(
+      !issue && m.pickup && available(b),
+      "Falta ubicación válida en la ruta.",
+    );
+    if (crash) m.here = m.pickup;
+    if (!crash)
+      ensure(
+        line[m.dir].at(-1).id === m.here,
+        "Aún no llegaste a la terminal.",
+      );
+    const affected = active.filter(
+      (t) =>
+        !t.passes.some((q) => !q.used && !q.cancelled) && t.direction === m.dir,
+    );
+    if (crash) {
+      state.cases[b.id] = {
+        stage: "Pendiente",
+        stop: m.here,
+        name: line[m.dir].find((s) => s.id === m.here).name,
+        time: now,
+      };
+      for (const [id, t] of Object.entries(state.tickets))
+        if (t.bus === b.id) delete state.tickets[id];
+    }
+    let count = 0;
+    for (const t of affected) {
+      const stops = line[t.direction].map((s) => s.id),
+        i = stops.indexOf(m.here);
+      if (
+        crash &&
+        (i < stops.indexOf(t.boarding) || i >= stops.indexOf(t.target))
+      )
+        continue;
+      if (!crash && t.target !== m.here) continue;
+      if (!crash && t.target === t.destination) {
+        const reverse = t.direction === "ida" ? "vuelta" : "ida";
+        if (
+          !data.buses.some(
+            (v) =>
+              v.id !== b.id &&
+              v.line === b.line &&
+              v.live.dir === reverse &&
+              v.live.here === m.here &&
+              v.live.free > 0,
+          )
+        )
+          continue;
+        t.destination = t.boarding;
+        await run([
+          ["UPDATE VIAJE SET destino=? WHERE id_viaje=?", t.destination, t.id],
+        ]);
+      }
+      if (!crash && !replacements(data, t, m.here, "Fin de ruta").length)
+        continue;
+      await run(
+        await travelChanges(
+          run,
+          data,
+          {
+            action: "authorize",
+            driver: b.driver,
+            bus: b.id,
+            trip: t.id,
+            version: t.version,
+            stop: m.here,
+            reason: crash ? "Accidente" : "Fin de ruta",
+          },
+          "",
+          key,
+        ),
+      );
+      count++;
+    }
+    if (!crash)
+      ensure(count, "No hay pasajeros con conexión y micro en espera.");
+  } else if (p.action === "confirm" || p.action === "restore") {
+    const confirm = p.action === "confirm";
+    ensure(
+      issue &&
+        issue.time === p.time &&
+        issue.stage === (confirm ? "Pendiente" : "Confirmado"),
+      "El caso cambió.",
+    );
+    if (confirm) issue.stage = "Confirmado";
+    else {
+      state.history ??= [];
+      state.history.push({ ...issue, bus: b.id, reviewed: now, admin: key });
+      delete state.cases[b.id];
+    }
+    await run([
+      [
+        "UPDATE MICRO SET estado_servicio=? WHERE id_micro=?",
+        confirm ? "Fuera de servicio" : "En servicio",
+        b.id,
+      ],
+    ]);
+  } else {
+    if (p.action === "redeem")
+      ensure(m.scan && m.free > 0, "No hay pases compatibles en esta parada.");
+    return false;
+  }
+  return true;
+}

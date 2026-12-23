@@ -139,7 +139,7 @@ export async function travelChanges(db, data, p, device, userId) {
     const trip = data.trips.find((t) => t.id === pass.trip && !t.ended);
     requireThat(trip, "El viaje ya no está activo.");
     const match = replacements(data, trip, pass.stop, pass.reason).find(
-      (o) => o.bus.id === bus.id,
+      (o) => o.bus.id === bus.id && (!bus.live || bus.live.here === pass.stop),
     );
     requireThat(
       match,
@@ -225,26 +225,28 @@ export async function travelChanges(db, data, p, device, userId) {
   if (p.reason === "Accidente") {
     const stop = path.slice(0, -1).find((s) => s.id === p.stop);
     requireThat(stop, "Indicá una parada del tramo antes de la bajada.");
-    report = 100000 + crypto.getRandomValues(new Uint32Array(1))[0];
-    ops.push(
-      [
-        "UPDATE MICRO SET estado_servicio='Fuera de servicio',actualizado=CURRENT_TIMESTAMP WHERE id_micro=?",
-        bus.id,
-      ],
-      [
-        "INSERT INTO REPORTE(id_reporte,id_pasajero,id_linea,fecha,descripcion) SELECT ?,id_pasajero,?,?,? FROM VIAJE WHERE id_viaje=?",
-        report,
-        line.id,
-        new Date(time - 14400000).toISOString().slice(0, 16),
-        "Viaje " +
-          trip.id +
-          " interrumpido por accidente en el micro " +
-          bus.code +
-          ". Transbordo autorizado por el conductor.",
-        trip.id,
-      ],
-      ["INSERT INTO INCIDENTE VALUES(?,?,?)", report, "Accidente", stop.name],
-    );
+    if (!bus.live) {
+      report = 100000 + crypto.getRandomValues(new Uint32Array(1))[0];
+      ops.push(
+        [
+          "UPDATE MICRO SET estado_servicio='Fuera de servicio',actualizado=CURRENT_TIMESTAMP WHERE id_micro=?",
+          bus.id,
+        ],
+        [
+          "INSERT INTO REPORTE(id_reporte,id_pasajero,id_linea,fecha,descripcion) SELECT ?,id_pasajero,?,?,? FROM VIAJE WHERE id_viaje=?",
+          report,
+          line.id,
+          new Date(time - 14400000).toISOString().slice(0, 16),
+          "Viaje " +
+            trip.id +
+            " interrumpido por accidente en el micro " +
+            bus.code +
+            ". Transbordo autorizado por el conductor.",
+          trip.id,
+        ],
+        ["INSERT INTO INCIDENTE VALUES(?,?,?)", report, "Accidente", stop.name],
+      );
+    }
   } else {
     requireThat(
       p.reason === "Fin de ruta" &&

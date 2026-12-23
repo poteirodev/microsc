@@ -1,3 +1,4 @@
+import { live, operate } from "./live.mjs";
 import {
   accounts,
   authenticate,
@@ -16,9 +17,19 @@ import {
 } from "./transfers.mjs";
 
 const allow = {
-  usuario: ["report", "board", "finish", "favorite"],
-  conductor: ["status", "authorize", "reissue", "redeem"],
-  admin: ["review", "line", "bus", "driver", "account"],
+  usuario: ["buy", "cancel", "report", "board", "finish", "favorite"],
+  conductor: ["status", "gps", "accident", "terminal", "reissue", "redeem"],
+  admin: [
+    "simulate",
+    "dispatch",
+    "confirm",
+    "restore",
+    "review",
+    "line",
+    "bus",
+    "driver",
+    "account",
+  ],
 };
 const json = (body, status = 200, cookie = null) => {
   const headers = new Headers({
@@ -78,7 +89,7 @@ async function catalog(run, actor, device) {
     b.linked = active.has(b.driver);
     if (!admin && !b.linked) b.state = "Fuera de servicio";
   }
-  return { ...data, trips: admin ? [] : await travelState(run, device) };
+  return { ...data, trips: await travelState(run, device) };
 }
 async function view(run, actor, data) {
   const admin = actor.role === "admin",
@@ -88,13 +99,17 @@ async function view(run, actor, data) {
         ["SELECT id_linea id FROM FAVORITA WHERE id_usuario=?", actor.id],
       ])
     : [[]];
-  const trips = user
-    ? data.trips.filter((t) => t.mine)
-    : data.trips.filter(
-        (t) =>
-          !t.ended &&
-          data.buses.some((b) => b.id === t.bus && b.driver === actor.driverId),
-      );
+  const trips = admin
+    ? []
+    : user
+      ? data.trips.filter((t) => t.mine)
+      : data.trips.filter(
+          (t) =>
+            !t.ended &&
+            data.buses.some(
+              (b) => b.id === t.bus && b.driver === actor.driverId,
+            ),
+        );
   return {
     ...data,
     me: actor,
@@ -111,6 +126,10 @@ async function view(run, actor, data) {
 }
 async function micro(db, request, p) {
   return db.transaction(async (run) => {
+    const [[row]] = await run([
+      ["SELECT estado FROM OPERACION WHERE id=1" + (p ? " FOR UPDATE" : "")],
+    ]);
+    const state = row.estado;
     const actor = await identity(run, request, !!p);
     if (p) {
       ensure(
@@ -125,7 +144,9 @@ async function micro(db, request, p) {
       );
     }
     const device = actor.role === "usuario" ? "cuenta-" + actor.id : "";
-    let data = await catalog(run, actor, device);
+    const snapshot = async () =>
+      live(run, await catalog(run, actor, device), actor, state);
+    let data = await snapshot();
     if (p) {
       if (actor.role === "conductor") {
         const bus = data.buses.find((b) => b.driver === actor.driverId);
@@ -138,7 +159,8 @@ async function micro(db, request, p) {
         );
         p.driver = actor.driverId;
       }
-      if (p.action === "account") await manage(run, actor, p);
+      if (await operate(run, data, actor, state, p)) {
+      } else if (p.action === "account") await manage(run, actor, p);
       else if (p.action === "favorite") {
         ensure(
           data.lines.some((l) => l.id === p.line) &&
@@ -183,7 +205,10 @@ async function micro(db, request, p) {
           : changes(data, p, actor.id);
         await run(ops);
       }
-      data = await catalog(run, actor, device);
+      await run([
+        ["UPDATE OPERACION SET estado=? WHERE id=1", JSON.stringify(state)],
+      ]);
+      data = await snapshot();
     }
     return view(run, actor, data);
   });

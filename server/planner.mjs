@@ -18,10 +18,24 @@ export function replacements(data, trip, stop, reason) {
   for (const bus of data.buses) {
     if (!available(bus) || bus.id === original.id) continue;
     const same = bus.line === original.line;
-    if (reason === "Fin de ruta" && same) continue;
+    if (!bus.live && reason === "Fin de ruta" && same) continue;
     const line = data.lines.find((l) => l.id === bus.line);
     if (!line) continue;
     for (const direction of ["ida", "vuelta"]) {
+      if (bus.live && trip.direction) {
+        const m = bus.live;
+        if (m.free <= 0 || m.issue || m.dir !== direction) continue;
+        if (
+          reason === "Accidente" &&
+          (!same || direction !== trip.direction || m.eta?.[stop] === undefined)
+        )
+          continue;
+        if (
+          reason === "Fin de ruta" &&
+          (line[direction][0].id !== stop || m.here !== stop)
+        )
+          continue;
+      }
       // En un accidente se admite un reemplazo directo o conservar el enlace planificado.
       const direct = segment(line, direction, stop, trip.destination);
       const via =
