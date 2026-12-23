@@ -1,0 +1,398 @@
+{
+  "stations": {
+    "201": [
+      "Barrio Cooper",
+      "Av. Piraí · Acceso al barrio",
+      "Barrio",
+      -17.7924686,
+      -63.1997925
+    ],
+    "202": [
+      "Piraí y Segundo Anillo",
+      "Av. 26 de Febrero",
+      "Cruce",
+      -17.7915163,
+      -63.194566
+    ],
+    "204": [
+      "Av. Cañoto",
+      "Sector de la calle Mercado",
+      "Cruce",
+      -17.7909594,
+      -63.1871509
+    ],
+    "205": [
+      "Calle Pari",
+      "Zona del colegio Ignacio Warnes",
+      "Educación",
+      -17.7872314,
+      -63.1833396
+    ],
+    "206": [
+      "El Quior",
+      "Av. 18 de Marzo",
+      "Barrio",
+      -17.8228584,
+      -63.1338774
+    ],
+    "207": [
+      "Plaza 25 de Diciembre",
+      "Av. Monseñor Nicolás Castellanos",
+      "Plaza",
+      -17.8155552,
+      -63.1378208
+    ],
+    "208": [
+      "Hospital Obrero de la Villa",
+      "Acceso a Villa Primero de Mayo",
+      "Salud",
+      -17.8078566,
+      -63.136
+    ],
+    "209": [
+      "Av. Primero de Mayo",
+      "Zona del mercado de la Villa",
+      "Mercado",
+      -17.7995473,
+      -63.1351321
+    ],
+    "210": [
+      "Barrio San Juan",
+      "Av. Cumavi",
+      "Barrio",
+      -17.7913187,
+      -63.1378019
+    ],
+    "211": [
+      "Cumavi y Cuarto Anillo",
+      "Zona comercial de Guaracachi",
+      "Cruce",
+      -17.7889831,
+      -63.148066
+    ],
+    "213": [
+      "Av. Brasil",
+      "Sector de la Av. Santa Cruz",
+      "Cruce",
+      -17.7871416,
+      -63.1646038
+    ],
+    "214": [
+      "Av. Viedma",
+      "Sector de Ñuflo de Chávez",
+      "Cruce",
+      -17.7848419,
+      -63.1717264
+    ],
+    "215": [
+      "Plaza Ñuflo de Chávez",
+      "Av. Argomosa",
+      "Plaza",
+      -17.7804042,
+      -63.1724717
+    ],
+    "216": [
+      "Av. Uruguay",
+      "Primer anillo · Sector El Arenal",
+      "Cruce",
+      -17.775769,
+      -63.1802075
+    ],
+    "217": [
+      "Cristo Redentor",
+      "Acceso norte · Entre segundo y tercer anillo",
+      "Barrio",
+      -17.7647826,
+      -63.1810094
+    ],
+    "218": [
+      "Tercer Anillo Norte",
+      "Av. Cristo Redentor · Zona comercial",
+      "Cruce",
+      -17.758216,
+      -63.178434
+    ],
+    "219": [
+      "Las Hamacas",
+      "Acceso desde la Av. Cristo Redentor",
+      "Barrio",
+      -17.7525925,
+      -63.1762075
+    ],
+    "220": [
+      "Los Mangales III",
+      "Parque urbano · Av. Roca y Coronado",
+      "Parque",
+      -17.7854707,
+      -63.2055566
+    ],
+    "221": [
+      "Roca y Coronado",
+      "Cruce con el segundo anillo",
+      "Cruce",
+      -17.7850036,
+      -63.1949623
+    ],
+    "222": [
+      "Av. Centenario",
+      "Rotonda del segundo anillo",
+      "Cruce",
+      -17.7796137,
+      -63.1936038
+    ],
+    "223": [
+      "Universidad Franz Tamayo",
+      "Zona universitaria · Av. Busch",
+      "Educación",
+      -17.7734693,
+      -63.1922075
+    ],
+    "224": [
+      "La Salle",
+      "Av. Cristóbal de Mendoza",
+      "Educación",
+      -17.7718164,
+      -63.1886321
+    ],
+    "225": [
+      "Seminario San Lorenzo",
+      "Av. Cristóbal de Mendoza",
+      "Educación",
+      -17.7703971,
+      -63.1766321
+    ],
+    "226": [
+      "Av. Trinidad",
+      "Cruce con el segundo anillo",
+      "Cruce",
+      -17.7703162,
+      -63.1716132
+    ],
+    "227": [
+      "Parque Las Flores",
+      "Sector de la Av. Mario R. Gutiérrez",
+      "Parque",
+      -17.7988556,
+      -63.2043868
+    ],
+    "228": [
+      "Plaza Oruro",
+      "Sector de la Av. Grigotá",
+      "Plaza",
+      -17.8038861,
+      -63.1990755
+    ],
+    "230": [
+      "Calle Arenales",
+      "Zona de la calle Charcas",
+      "Cultura",
+      -17.7816349,
+      -63.1801132
+    ],
+    "231": [
+      "Parque Autonómico",
+      "Cuarto Anillo · Zona sur",
+      "Parque",
+      -17.8226967,
+      -63.1790094
+    ],
+    "232": [
+      "Radial 12",
+      "Acceso a El Pajonal",
+      "Cruce",
+      -17.8159235,
+      -63.1666321
+    ],
+    "233": [
+      "Parque Las Palmeras",
+      "Av. San Aurelio",
+      "Parque",
+      -17.8087909,
+      -63.1627264
+    ],
+    "234": [
+      "Colegio Isabel Saavedra",
+      "Zona El Trompillo",
+      "Educación",
+      -17.7991161,
+      -63.1686792
+    ],
+    "235": [
+      "Av. Santa Cruz",
+      "Acceso hacia la Terminal Bimodal",
+      "Cruce",
+      -17.7921452,
+      -63.1656887
+    ],
+    "236": [
+      "Sonnengarten",
+      "Doble Vía a La Guardia",
+      "Barrio",
+      -17.8899802,
+      -63.3112264
+    ],
+    "237": [
+      "Las Horcas",
+      "Doble Vía a La Guardia",
+      "Barrio",
+      -17.8793532,
+      -63.2845472
+    ],
+    "238": [
+      "Cruce a Abapó",
+      "Zona del empalme con la RN 9",
+      "Cruce",
+      -17.870442,
+      -63.2744434
+    ],
+    "239": [
+      "Comercial San José",
+      "Doble Vía a La Guardia",
+      "Mercado",
+      -17.8628333,
+      -63.2658396
+    ],
+    "240": [
+      "El Carmen",
+      "Zona del kilómetro 9",
+      "Barrio",
+      -17.8497089,
+      -63.2510283
+    ],
+    "241": [
+      "Mercado 25 de Mayo",
+      "Sector del octavo anillo · Doble Vía",
+      "Mercado",
+      -17.8381117,
+      -63.2378774
+    ],
+    "242": [
+      "Mercado San Antonio",
+      "Zona sur · Doble Vía",
+      "Mercado",
+      -17.8275746,
+      -63.2258868
+    ],
+    "243": [
+      "Sexto Anillo",
+      "Doble Vía a La Guardia",
+      "Cruce",
+      -17.822535,
+      -63.2202358
+    ],
+    "244": [
+      "Cuarto Anillo Sur",
+      "Doble Vía a La Guardia",
+      "Cruce",
+      -17.8120517,
+      -63.2083302
+    ],
+    "245": [
+      "Plaza La Merced",
+      "Av. Cañoto",
+      "Plaza",
+      -17.7863511,
+      -63.1885755
+    ],
+    "246": [
+      "Plazuela 6 de Agosto",
+      "Cruce de Cañoto y Centenario",
+      "Plaza",
+      -17.7801976,
+      -63.1886698
+    ]
+  },
+  "corridors": {
+    "101:102": [
+      201,
+      202
+    ],
+    "102:103": [
+      114,
+      204,
+      205
+    ],
+    "104:105": [
+      206,
+      207,
+      208,
+      209
+    ],
+    "105:106": [
+      210,
+      211
+    ],
+    "106:103": [
+      213,
+      214
+    ],
+    "106:116": [
+      213,
+      214,
+      215
+    ],
+    "116:108": [
+      216
+    ],
+    "108:107": [
+      217,
+      218,
+      219
+    ],
+    "112:111": [
+      220,
+      221,
+      222
+    ],
+    "111:110": [
+      223
+    ],
+    "110:108": [
+      224
+    ],
+    "108:109": [
+      225,
+      226
+    ],
+    "115:114": [
+      227,
+      228,
+      102
+    ],
+    "114:103": [
+      204,
+      205
+    ],
+    "103:116": [
+      230
+    ],
+    "118:113": [
+      231,
+      232,
+      233
+    ],
+    "113:117": [
+      234
+    ],
+    "117:106": [
+      235
+    ],
+    "119:101": [
+      236,
+      237,
+      238,
+      239,
+      240,
+      241,
+      242,
+      243,
+      244,
+      227
+    ],
+    "114:111": [
+      204,
+      245,
+      246
+    ]
+  }
+}
