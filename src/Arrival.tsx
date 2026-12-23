@@ -123,3 +123,44 @@ export function Arrival({
     </Modal>
   );
 }
+
+export function Destination({ data }: { data: Data }) {
+  const t = data.trips[0];
+  const id =
+    !data.ticket && t?.autoEnded && t.ended && data.clock - t.ended < 3600000
+      ? t.id
+      : null;
+  const [visible, show] = useState<number | null>(null);
+  const announced = useRef<number | null>(null);
+  const key = "microsc-destino-" + data.me.id;
+  useEffect(() => {
+    if (!id || announced.current === id) return;
+    announced.current = id;
+    try {
+      if (localStorage.getItem(key) === String(id)) return;
+      localStorage.setItem(key, String(id));
+    } catch {}
+    show(id);
+    chime();
+  }, [id, key]);
+  if (!id || visible !== id) return null;
+  return (
+    <Modal title="¡Llegaste a tu destino!" close={() => show(null)}>
+      <div className="arrival stack">
+        <div className="arrivalCard">
+          <MapPin size={32} />
+          <div>
+            <strong>
+              {data.stops.find((s) => s.id === t.destination)?.name}
+            </strong>
+            <small>Micro {data.buses.find((b) => b.id === t.bus)?.code}</small>
+          </div>
+        </div>
+        <p role="status">Tu viaje terminó y tu asiento ya quedó libre.</p>
+        <button className="primary" onClick={() => show(null)}>
+          Entendido
+        </button>
+      </div>
+    </Modal>
+  );
+}

@@ -1,4 +1,4 @@
-import { live, operate } from "./live.mjs";
+import { live, operate, atDestination } from "./live.mjs";
 import {
   accounts,
   authenticate,
@@ -123,10 +123,14 @@ async function view(run, actor, data) {
     favorites: fav.map((f) => f.id),
   };
 }
-async function micro(db, request, p, received) {
-  return db.transaction(async (run) => {
+async function micro(db, request, p, received, locked = false) {
+  const retry = Symbol();
+  const result = await db.transaction(async (run) => {
     const [[row]] = await run([
-      ["SELECT estado FROM OPERACION WHERE id=1" + (p ? " FOR UPDATE" : "")],
+      [
+        "SELECT estado FROM OPERACION WHERE id=1" +
+          (p || locked ? " FOR UPDATE" : ""),
+      ],
     ]);
     const state = row.estado;
     const actor = await identity(run, request, !!p);
@@ -213,6 +217,13 @@ async function micro(db, request, p, received) {
           : changes(data, p, actor.id);
         await run(ops);
       }
+      if (p.action === "board" && p.returnTrip) {
+        const [[trip]] = await run([
+          ["SELECT id_viaje id FROM VIAJE WHERE sesion_activa=?", device],
+        ]);
+        (state.returns ??= {})[trip.id] = true;
+      }
+      if (p.action === "finish" && state.returns) delete state.returns[p.trip];
       await run([
         ["UPDATE OPERACION SET estado=? WHERE id=1", JSON.stringify(state)],
       ]);
@@ -234,8 +245,38 @@ async function micro(db, request, p, received) {
         data = await live(run, data, actor, state);
       } else data = await snapshot();
     }
+    const due = data.trips.filter((t) => atDestination(data, state, t));
+    if (due.length) {
+      // Releer bajo el mismo bloqueo que los reportes, pases y cierres manuales.
+      if (!p && !locked) return retry;
+      const now = Date.now();
+      state.arrivals ??= {};
+      for (const [id, time] of Object.entries(state.arrivals))
+        if (now - time > 86400000) delete state.arrivals[id];
+      for (const t of due) {
+        await run([
+          [
+            "UPDATE VIAJE SET fin=?,sesion_activa=NULL,version=version+1 WHERE id_viaje=? AND fin IS NULL AND version=?",
+            now,
+            t.id,
+            t.version,
+          ],
+        ]);
+        state.arrivals[t.id] = now;
+        t.ended = now;
+        t.autoEnded = true;
+        t.version++;
+        const m = data.buses.find((b) => b.id === t.bus).live;
+        m.taken--;
+        m.free++;
+      }
+      await run([
+        ["UPDATE OPERACION SET estado=? WHERE id=1", JSON.stringify(state)],
+      ]);
+    }
     return view(run, actor, data);
   });
+  return result === retry ? micro(db, request, p, received, true) : result;
 }
 export async function serve(connect, request, auth = false) {
   try {

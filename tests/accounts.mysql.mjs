@@ -389,6 +389,7 @@ test("CA-07 | Terminal y salida de vuelta con otra unidad", async () => {
   const stops = (await call(user)).lines.find((l) => l.id === 8).ida;
   const buy = {
     action: "buy",
+    returnTrip: true,
     bus: a.id,
     direction: "ida",
     origin: stops[0].id,
@@ -410,6 +411,31 @@ test("CA-07 | Terminal y salida de vuelta con otra unidad", async () => {
   const trip = (await call(user)).trips[0];
   assert.equal(trip.direction, "vuelta");
   await call(user, { action: "finish", trip: trip.id, version: trip.version });
+});
+test("Destino intermedio libera el asiento y persiste el aviso", async () => {
+  await call(admin, { action: "simulate", on: true });
+  const stops = (await call(user)).lines.find((l) => l.id === 8).ida;
+  await call(user, {
+    action: "buy",
+    bus: a.id,
+    direction: "ida",
+    origin: stops[0].id,
+    destination: stops[1].id,
+    category: "General",
+  });
+  await call(user, { action: "board", bus: a.id });
+  assert.ok(!(await call(user)).trips[0].ended);
+  await db.query([
+    [
+      "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
+      Date.now() - 61000,
+    ],
+  ]);
+  const [driver, passenger] = await Promise.all([call(first), call(user)]);
+  assert.equal(driver.buses.find((x) => x.id === a.id).live.free, 18);
+  const trip = passenger.trips[0];
+  assert.ok(trip.ended && trip.autoEnded);
+  assert.equal((await call(user)).trips[0].version, trip.version);
 });
 test("CA-08 | Dieciocho reservas y bloqueo de subida anticipada", async () => {
   await sign(other);

@@ -1,5 +1,5 @@
 "use client";
-import { Arrival, enableChime } from "./Arrival";
+import { Destination, Arrival, enableChime } from "./Arrival";
 import React, {
   createContext,
   useContext,
@@ -434,6 +434,9 @@ export default function App({ children }: { children: React.ReactNode }) {
             refresh();
           }}
         />
+      )}
+      {data.me.role === "usuario" && (
+        <Destination key={data.me.id} data={data} />
       )}
       {data.ticket && reserved && (
         <Arrival

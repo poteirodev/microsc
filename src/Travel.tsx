@@ -130,6 +130,7 @@ function Plan({
       choice?.direction || "ida",
     ),
     [start, from] = useState(choice?.origin || 0),
+    [round, setRound] = useState(false),
     [end, to] = useState(choice?.destination || 0),
     [category, price] = useState("General");
   const path = line[direction];
@@ -259,6 +260,17 @@ function Plan({
           <strong>{money(cost)}</strong>
         </div>
         <Space bus={bus} />
+        {destination === path.at(-1)?.id && (
+          <label>
+            <input
+              type="checkbox"
+              style={{ width: "auto" }}
+              checked={round}
+              onChange={(e) => setRound(e.target.checked)}
+            />{" "}
+            Esperar transbordo de vuelta en la terminal en vez de finalizar allí
+          </label>
+        )}
         <small>
           Llegada ·{" "}
           {eta(
@@ -273,6 +285,7 @@ function Plan({
             save(
               {
                 action: "buy",
+                returnTrip: round && destination === path.at(-1)?.id,
                 bus: bus.id,
                 direction,
                 origin,
@@ -531,7 +544,9 @@ function ActiveTrip({ data, trip, save, busy }: Props & { trip: Trip }) {
                 ? "En " +
                   name(data, trip.target) +
                   " el conductor debe confirmar el fin de ruta para emitir tu pase."
-                : "Al llegar a tu destino, finalizá el viaje. Para seguir a otro lugar, registrá un viaje nuevo."}
+                : trip.returnTrip
+                  ? "En la terminal, esperá que el conductor habilite el transbordo de vuelta. Si decidís bajar, finalizá el viaje."
+                  : "Al llegar a tu parada te avisaremos y el viaje se cerrará automáticamente. Si bajás antes, podés finalizarlo acá."}
             </p>
             <small>
               Si ocurre un accidente, el conductor puede autorizar el transbordo

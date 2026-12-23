@@ -109,6 +109,10 @@ export function boardingWindow(ticket, b, line, state, now) {
 }
 export async function live(run, data, actor, state, now = Date.now()) {
   data.sampled = now;
+  for (const t of data.trips) {
+    t.returnTrip = !!state.returns?.[t.id] && !t.ended;
+    t.autoEnded = !!t.ended && state.arrivals?.[t.id] === t.ended;
+  }
   state.tickets ??= {};
   state.dispatch ??= {};
   state.gps ??= {};
@@ -316,6 +320,8 @@ export async function operate(
       destination: p.destination,
       category: p.category,
       amount: line.fares[p.category],
+      returnTrip:
+        p.returnTrip === true && line[p.direction].at(-1)?.id === p.destination,
       bought: received,
       until: now + 3600000,
     };
@@ -335,7 +341,7 @@ export async function operate(
       line.fares[ticket.category] === ticket.amount,
       "Cambió la tarifa. Cancelá y comprá de nuevo.",
     );
-    Object.assign(p, ticket);
+    Object.assign(p, ticket, { returnTrip: ticket.returnTrip === true });
     delete state.tickets[key];
     return false;
   } else if (p.action === "accident" || p.action === "terminal") {
@@ -375,6 +381,7 @@ export async function operate(
         continue;
       if (!crash && t.target !== m.here) continue;
       if (!crash && t.target === t.destination) {
+        if (!t.returnTrip) continue;
         const reverse = t.direction === "ida" ? "vuelta" : "ida";
         if (
           !data.buses.some(
@@ -387,6 +394,7 @@ export async function operate(
           )
         )
           continue;
+        delete state.returns[t.id];
         t.destination = t.boarding;
         await run([
           ["UPDATE VIAJE SET destino=? WHERE id_viaje=?", t.destination, t.id],
@@ -442,4 +450,43 @@ export async function operate(
     return false;
   }
   return true;
+}
+
+// Reconstruir el cruce aunque se pierda la ventana de parada entre consultas.
+export function atDestination(data, state, t) {
+  if (
+    t.ended ||
+    t.target !== t.destination ||
+    t.returnTrip ||
+    t.passes.some((p) => !p.used && !p.cancelled)
+  )
+    return false;
+  const bus = data.buses.find((b) => b.id === t.bus),
+    m = bus?.live;
+  if (!m || m.issue || m.waiting || bus.state !== "En servicio") return false;
+  const since = Math.max(t.started, ...t.passes.map((p) => p.used || 0));
+  if (!m.simulated) {
+    const gps = state.gps[bus.id];
+    return !!(
+      bus.linked &&
+      gps?.driver === bus.driver &&
+      gps?.dir === t.direction &&
+      gps.last?.stop === t.destination &&
+      gps.last.time >= since
+    );
+  }
+  const line = data.lines.find((l) => l.id === bus.line);
+  if (!line || m.phase == null) return false;
+  const stops = line[t.direction],
+    index = stops.findIndex((s) => s.id === t.destination);
+  if (index < 1) return false;
+  if (m.dir === t.direction && m.here === t.destination) return true;
+  const half = (line.ida.length - 1) * leg + dwell,
+    cycle = half * 2;
+  const target = index * leg + (t.direction === "ida" ? 0 : half);
+  const age = (m.phase - target + cycle) % cycle;
+  return (
+    data.sampled - Math.round(age * 1000) >=
+    Math.max(since, state.dispatch[bus.id]?.start || state.start)
+  );
 }
