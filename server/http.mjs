@@ -17,7 +17,7 @@ import {
 } from "./transfers.mjs";
 
 const allow = {
-  usuario: ["buy", "cancel", "report", "board", "finish", "favorite"],
+  usuario: ["alight", "buy", "cancel", "report", "board", "finish", "favorite"],
   conductor: ["status", "gps", "accident", "terminal", "reissue", "redeem"],
   admin: [
     "simulate",
@@ -223,6 +223,7 @@ async function micro(db, request, p, received, locked = false) {
         ]);
         (state.returns ??= {})[trip.id] = true;
       }
+      if (p.action === "finish" && state.alights) delete state.alights[p.trip];
       if (p.action === "finish" && state.returns) delete state.returns[p.trip];
       await run([
         ["UPDATE OPERACION SET estado=? WHERE id=1", JSON.stringify(state)],
@@ -262,6 +263,7 @@ async function micro(db, request, p, received, locked = false) {
             t.version,
           ],
         ]);
+        if (state.alights) delete state.alights[t.id];
         state.arrivals[t.id] = now;
         t.ended = now;
         t.autoEnded = true;

@@ -169,6 +169,8 @@ export interface Trip {
   id: number;
   started: number;
   ended: number | null;
+  nextStop?: number;
+  alighting?: boolean;
   autoEnded?: boolean;
   returnTrip?: boolean;
   original: number;

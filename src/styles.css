@@ -1797,3 +1797,29 @@ dialog .modalHead {
     font-size: 0.86rem;
   }
 }
+
+.nextExit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin-top: 14px;
+  background: #fcf3f6;
+  border-radius: 16px;
+  color: #68152f;
+}
+.nextExit .primary {
+  white-space: normal;
+  line-height: 1.25;
+  min-height: 56px;
+  height: auto;
+  padding: 12px 8px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.nextExit > div {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}

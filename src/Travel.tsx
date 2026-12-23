@@ -479,6 +479,17 @@ function ActiveTrip({ data, trip, save, busy }: Props & { trip: Trip }) {
     bus = unit(data, trip.bus),
     line = routeOf(data, bus);
   const [confirm, ask] = useState(false);
+  const next = trip.nextStop;
+  const transfer = trip.returnTrip || trip.target !== trip.destination;
+  const terminal =
+    transfer &&
+    (bus.live.here === trip.target || bus.live.terminal?.stop === trip.target);
+  const seconds = useSeconds(
+    data.clock,
+    next && !bus.live.waiting && bus.live.seconds != null
+      ? data.sampled + bus.live.seconds * 1000
+      : undefined,
+  );
   return (
     <>
       {pass ? (
@@ -545,8 +556,8 @@ function ActiveTrip({ data, trip, save, busy }: Props & { trip: Trip }) {
                   name(data, trip.target) +
                   " el conductor debe confirmar el fin de ruta para emitir tu pase."
                 : trip.returnTrip
-                  ? "En la terminal, esperá que el conductor habilite el transbordo de vuelta. Si decidís bajar, finalizá el viaje."
-                  : "Al llegar a tu parada te avisaremos y el viaje se cerrará automáticamente. Si bajás antes, podés finalizarlo acá."}
+                  ? "En la terminal, esperá que el conductor habilite el transbordo de vuelta. "
+                  : "Al llegar a tu parada te avisaremos y el viaje se cerrará automáticamente. Si querés bajar antes, pedí la próxima parada."}
             </p>
             <small>
               Si ocurre un accidente, el conductor puede autorizar el transbordo
@@ -556,34 +567,90 @@ function ActiveTrip({ data, trip, save, busy }: Props & { trip: Trip }) {
         </div>
       )}
       {!!trip.passes.length && <Log data={data} trip={trip} />}
-      <div className="closeTrip">
-        {confirm ? (
-          <>
-            <span>
-              Se cerrará este viaje{pass ? " y se anulará el pase" : ""}.
-            </span>
-            <button className="lightBtn" onClick={() => ask(false)}>
-              Volver
-            </button>
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() =>
-                save(
-                  { action: "finish", trip: trip.id, version: trip.version },
-                  "Viaje finalizado",
+      {!pass && !terminal ? (
+        <div className="nextExit">
+          <button
+            className="primary"
+            disabled={!next || busy || trip.alighting}
+            onClick={() => {
+              if (
+                transfer &&
+                !window.confirm(
+                  "Al bajar en " +
+                    name(data, next!) +
+                    " se cancelará el transbordo previsto. ¿Querés continuar?",
                 )
-              }
-            >
-              Confirmar cierre
-            </button>
-          </>
-        ) : (
-          <button className="finishBtn" onClick={() => ask(true)}>
-            Finalizar viaje
+              )
+                return;
+              save(
+                {
+                  action: "alight",
+                  trip: trip.id,
+                  version: trip.version,
+                  stop: next,
+                },
+                "Bajada solicitada",
+              );
+            }}
+          >
+            {trip.alighting ? (
+              <>
+                <Check size={18} /> Bajada solicitada
+              </>
+            ) : (
+              "Bajar en la siguiente parada"
+            )}
           </button>
-        )}
-      </div>
+          <div aria-live="polite">
+            <small>{trip.alighting ? "Bajás en" : "Siguiente parada"}</small>
+            <strong>
+              {trip.alighting
+                ? name(data, trip.destination)
+                : next
+                  ? name(data, next)
+                  : "Esperando ubicación"}
+            </strong>
+            {next && (
+              <small aria-live="off">
+                {bus.live.waiting
+                  ? "En espera de salida"
+                  : seconds
+                    ? "Aprox. " + showTime(seconds)
+                    : "Actualizando…"}
+              </small>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="closeTrip">
+          {confirm ? (
+            <>
+              <span>
+                Se cerrará este viaje{pass ? " y se anulará el pase" : ""}.
+              </span>
+              <button className="lightBtn" onClick={() => ask(false)}>
+                Volver
+              </button>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  save(
+                    { action: "finish", trip: trip.id, version: trip.version },
+                    "Viaje finalizado",
+                  )
+                }
+              >
+                Confirmar cierre
+              </button>
+            </>
+          ) : (
+            <button className="finishBtn" onClick={() => ask(true)}>
+              {pass ? "Cancelar pase y cerrar viaje" : "Bajar en la terminal"}
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -778,6 +845,7 @@ function Authorize({
       <div>
         <h3>
           Viaje {trip.id} · {name(data, trip.destination)}
+          {trip.alighting && !pass && <small> · Bajada solicitada</small>}
         </h3>
         <small>
           {sense(trip.direction)} · De {name(data, trip.boarding)} a{" "}

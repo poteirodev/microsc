@@ -53,6 +53,7 @@ function locate(line, dir, time, gps) {
     pos: gps || posAt(d),
     here: stops[here]?.id,
     eta,
+    nextId: next?.id,
     next: next?.name,
     seconds: eta[next?.id],
     turn,
@@ -240,6 +241,25 @@ export async function live(run, data, actor, state, now = Date.now()) {
   } else data.window = undefined;
   for (const t of data.trips) {
     if (t.ended) continue;
+    const bus = data.buses.find((b) => b.id === t.bus);
+    const m = bus?.live;
+    const path =
+      data.lines.find((l) => l.id === bus?.line)?.[t.direction] ?? [];
+    const index = (id) => path.findIndex((s) => s.id === id);
+    t.alighting = !!state.alights?.[t.id];
+    t.nextStop = undefined;
+    if (
+      m?.nextId &&
+      m.dir === t.direction &&
+      !m.issue &&
+      !m.off &&
+      !t.alighting &&
+      index(m.nextId) > index(t.boarding) &&
+      index(m.nextId) <= index(t.target) &&
+      !t.passes.some((p) => !p.used && !p.cancelled) &&
+      !atDestination(data, state, t)
+    )
+      t.nextStop = m.nextId;
     for (const p of t.passes.filter(
       (p) => !p.used && !p.cancelled && p.expires > now,
     )) {
@@ -356,6 +376,25 @@ export async function operate(
         pos: point([p.lat, p.lon]),
       };
     }
+  } else if (p.action === "alight") {
+    const trip = data.trips.find((t) => t.mine && !t.ended && t.id === p.trip);
+    ensure(trip, "Solo podés pedir la bajada en tu viaje activo.", 403);
+    ensure(
+      trip.version === p.version && trip.nextStop && trip.nextStop === p.stop,
+      "La próxima parada cambió o ya solicitaste bajar. Revisá tu viaje.",
+      409,
+    );
+    await run([
+      [
+        "UPDATE VIAJE SET destino=?,bajada=?,version=version+1 WHERE id_viaje=? AND fin IS NULL AND version=?",
+        trip.nextStop,
+        trip.nextStop,
+        trip.id,
+        trip.version,
+      ],
+    ]);
+    if (state.returns) delete state.returns[trip.id];
+    (state.alights ??= {})[trip.id] = true;
   } else if (p.action === "buy") {
     ensure(
       !ticket && !data.trips.some((t) => t.mine && !t.ended),

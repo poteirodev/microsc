@@ -461,6 +461,49 @@ test("Destino intermedio libera el asiento y persiste el aviso", async () => {
   assert.ok(trip.ended && trip.autoEnded);
   assert.equal((await call(user)).trips[0].version, trip.version);
 });
+test("Bajada anticipada solo en la próxima parada y sin liberar antes de llegar", async () => {
+  await call(admin, { action: "simulate", on: true });
+  const stops = (await call(user)).lines.find((l) => l.id === 8).ida;
+  await call(user, {
+    action: "buy",
+    bus: a.id,
+    direction: "ida",
+    origin: stops[0].id,
+    destination: stops.at(-1).id,
+    returnTrip: true,
+    category: "General",
+  });
+  await call(user, { action: "board", bus: a.id });
+  const current = (await call(user)).trips[0];
+  assert.equal(current.nextStop, stops[1].id);
+  const request = {
+    action: "alight",
+    trip: current.id,
+    version: current.version,
+    stop: current.nextStop,
+  };
+  await call(user, { ...request, stop: stops[2].id }, 409);
+  await call(user, request);
+  await call(user, request, 409);
+  const saved = (await call(user)).trips[0];
+  assert.ok(saved.alighting && !saved.ended && !saved.returnTrip);
+  assert.equal(saved.destination, stops[1].id);
+  assert.equal(
+    (await call(first)).buses.find((x) => x.id === a.id).live.free,
+    17,
+  );
+  await db.query([
+    [
+      "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
+      Date.now() - 61000,
+    ],
+  ]);
+  const [driver, passenger] = await Promise.all([call(first), call(user)]);
+  assert.equal(driver.buses.find((x) => x.id === a.id).live.free, 18);
+  const trip = passenger.trips[0];
+  assert.ok(trip.ended && trip.autoEnded);
+  assert.equal((await call(user)).trips[0].version, trip.version);
+});
 test("CA-08 | Dieciocho reservas y bloqueo de subida anticipada", async () => {
   await sign(other);
   const buy = {
