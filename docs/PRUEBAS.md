@@ -4,7 +4,7 @@ Se ejecutó la suite con Node.js 24.24.0 con MySQL Community Server 8.4.13 y con
 
 ## Cuentas en MySQL
 
-Los seis casos de [accounts.mysql.mjs](../tests/accounts.mysql.mjs) usan los controladores de acceso y de operaciones de la aplicación. Cada persona recibe su propia cookie. Los registros de prueba usan credenciales aleatorias.
+Los nueve casos de [accounts.mysql.mjs](../tests/accounts.mysql.mjs) usan los controladores de acceso y de operaciones de la aplicación. Cada persona recibe su propia cookie. Los registros de prueba usan credenciales aleatorias.
 
 | Caso | Resultado verificado |
 | --- | --- |
@@ -14,10 +14,11 @@ Los seis casos de [accounts.mysql.mjs](../tests/accounts.mysql.mjs) usan los con
 | CA-04 | Accidente en Segundo Anillo, código del pasajero y un único canje compatible |
 | CA-05 | Administración de permisos, bloqueo de edición propia, revisiones simultáneas, altas de conductores y suspensión |
 | CA-06 | Cambio de contraseña, cierre de otras sesiones, persistencia y salida |
+| CA-07 | Conexión en terminal con una unidad esperando el recorrido inverso |
+| CA-08 | El cupo 19 se rechaza, cancelar libera capacidad y se impide el abordaje anticipado |
+| CA-09 | GPS con coordenadas de prueba, detección de llegada, identidad del conductor y retiro de ubicación |
 
-En una prueba local de actualización se partió del esquema de 17 tablas con un reporte y una línea personalizada. Se ejecutó dos veces la inicialización. Se conservaron ambos registros y se creó un solo administrador. El esquema final tiene 20 tablas y 36 claves foráneas.
-
-La compilación de producción se probó con el comando de arranque de Render en Linux, MySQL 8.4.13 y TLS. En Chromium se simularon pantallas de 1366 × 850, 390 × 844 y 360 × 740. Con cuatro sesiones se verificaron el alta, la vinculación de dos conductores, el viaje del 08-12, el accidente en Segundo Anillo y la recepción del pase por código en el 08-17. Se comprobaron la redirección ante una pantalla sin permiso y el cierre de sesión. La cámara física y el despliegue en la cuenta del grupo quedan pendientes de prueba.
+Se ejecutaron 39 casos con MySQL en total. Los 30 casos CP reproducen el piloto anterior y los nueve casos CA usan los controladores actuales. La cámara, la voz y el GPS en calle quedan pendientes de verificación física.
 
 ## Regresión del piloto
 

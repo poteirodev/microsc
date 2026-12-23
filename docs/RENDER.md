@@ -36,13 +36,13 @@ El nombre de la base debe usar letras sin acentos, números o guion bajo. Para E
 
 ## 4. Primer ingreso
 
-El comando `npm run start:render` ejecuta `npm run db:init` y después inicia Next.js. Crea las tablas ausentes y, si CUENTA está vacía, prepara el primer administrador con las dos variables privadas. La actualización agrega CUENTA, SESION y FAVORITA a las 17 tablas anteriores. Si el catálogo ya existe, conserva los registros y las líneas personalizadas. No vuelvas a cargar el SQL de ejemplo. Los viajes y reportes que usaban el pasajero compartido quedan como históricos. Finalizá las demostraciones en curso antes de actualizar.
+El comando `npm run start:render` ejecuta `npm run db:init` y después inicia Next.js. Crea las tablas ausentes y, si CUENTA está vacía, prepara el primer administrador con las dos variables privadas. La actualización agrega CUENTA, SESION, FAVORITA y OPERACION a las 17 tablas anteriores. Si el catálogo ya existe, conserva los registros y las líneas personalizadas. No vuelvas a cargar el SQL de ejemplo. Los viajes y reportes que usaban el pasajero compartido quedan como históricos. Finalizá las demostraciones en curso antes de actualizar.
 
 1. En el primer arranque buscá en los registros el mensaje de creación del administrador y **MySQL listo**. Consultá `/api/health` en la URL del servicio para comprobar que responda `{"ok":true}`.
 2. Abrí la URL HTTPS. Entrá con el correo y la contraseña inicial de administración. La pantalla inicial debe ser **Cuentas y permisos**. Desde el menú superior elegí **Cambiar contraseña** y guardá la nueva en un lugar seguro. Podés retirar del entorno las dos variables iniciales una vez probado el acceso y quitar la variable antigua `MICROSC_DEMO_PASSWORD`. La cuenta ya está en MySQL. Modificar las variables iniciales después del alta no restablece la contraseña.
 3. En otro navegador, usá **Registrate** para crear una cuenta de prueba. En el panel de administración, tocá **Actualizar cuentas → Editar**, elegí **Conductor**, asigná una ficha libre y guardá. Una ficha con micro habilita viajes cuando la unidad está en servicio. El conductor debe volver a ingresar.
 4. Para dar acceso administrativo a otra persona, confirmá su identidad antes de seleccionar **Administrador**. Cada administrador tiene su propia cuenta. La recuperación automática de contraseñas y la verificación por correo quedan fuera de esta versión.
-5. Seguí el [ejemplo de Segundo Anillo](../README.md#probar-viajes-con-el-grupo) con distintos dispositivos o perfiles de navegador. Usá cuentas y datos ficticios para la demostración.
+5. Seguí el [ejemplo de Segundo Anillo](OPERACION.md) con distintos dispositivos o perfiles de navegador. Usá cuentas y datos ficticios para la demostración.
 
 ## Si algo falla
 

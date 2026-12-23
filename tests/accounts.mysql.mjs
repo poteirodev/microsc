@@ -186,14 +186,25 @@ test("CA-03 | Asignación única de conductor y revocación de accesos anteriore
 });
 
 test("CA-04 | Accidente en Segundo Anillo. Pase privado y canje único en otro micro", async () => {
-  const data = await call(user, {
-    action: "board",
+  await call(admin, { action: "simulate", on: true });
+  await call(user, {
+    action: "buy",
     bus: a.id,
     direction: "ida",
     origin: 101,
     destination: 103,
     category: "General",
   });
+  const data = await call(user, { action: "board", bus: a.id });
+  await db.query([
+    [
+      "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
+      Date.now() -
+        (data.lines.find((l) => l.id === 8).ida.findIndex((s) => s.id === 102) *
+          60000 +
+          1000),
+    ],
+  ]);
   const trip = data.trips[0];
   const target = { trip: trip.id, version: trip.version };
   assert.deepEqual((await call(other)).trips, []);
@@ -209,7 +220,24 @@ test("CA-04 | Accidente en Segundo Anillo. Pase privado y canje único en otro m
   };
   await call(second, incident, 403);
   await call(second, { ...incident, bus: b.id }, 403);
-  const driver = await call(first, incident);
+  const driver = await call(first, { action: "accident", bus: a.id });
+  const unit = driver.buses.find((m) => m.id === a.id);
+  assert.equal(unit.state, "En servicio");
+  assert.equal(unit.live.issue.stop, 102);
+  assert.equal((await call(other)).trips.length, 0);
+  const ref = { bus: a.id, time: unit.live.issue.time };
+  await call(admin, { ...ref, action: "confirm" });
+  await call(first, { action: "status", id: a.id, state: "En servicio" }, 409);
+  await call(admin, { ...ref, action: "restore" });
+  await db.query([
+    [
+      "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
+      Date.now() -
+        (data.lines.find((l) => l.id === 8).ida.findIndex((s) => s.id === 102) *
+          60000 +
+          69000),
+    ],
+  ]);
   assert.equal(driver.trips[0].passes[0].code, null);
   const ticket = (await call(user)).trips[0].passes[0];
   assert.equal(ticket.code.length, 10);
@@ -297,4 +325,72 @@ test("CA-06 | Cambio de contraseña, persistencia y cierre de sesión", async ()
   user.password = next;
   await sign(user);
   await checkIntegrity(db);
+});
+
+test("CA-07 | Terminal y salida de vuelta con otra unidad", async () => {
+  await call(admin, { action: "simulate", on: true });
+  await call(admin, { action: "dispatch", bus: b.id, dir: "vuelta" });
+  const stops = (await call(user)).lines.find((l) => l.id === 8).ida;
+  const buy = {
+    action: "buy",
+    bus: a.id,
+    direction: "ida",
+    origin: stops[0].id,
+    destination: stops.at(-1).id,
+    category: "General",
+  };
+  await call(user, buy);
+  await call(user, { action: "board", bus: a.id });
+  await call(first, { action: "terminal", bus: a.id }, 400);
+  await db.query([
+    [
+      "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
+      Date.now() - 60000 * (stops.length - 1) - 1000,
+    ],
+  ]);
+  await call(first, { action: "terminal", bus: a.id });
+  const code = (await call(user)).trips[0].passes[0].code;
+  await call(second, { action: "redeem", bus: b.id, code });
+  const trip = (await call(user)).trips[0];
+  assert.equal(trip.direction, "vuelta");
+  await call(user, { action: "finish", trip: trip.id, version: trip.version });
+});
+test("CA-08 | Dieciocho reservas y bloqueo de subida anticipada", async () => {
+  await sign(other);
+  const buy = {
+    action: "buy",
+    bus: a.id,
+    direction: "ida",
+    origin: 102,
+    destination: 103,
+    category: "General",
+  };
+  await call(user, buy);
+  await call(user, { action: "board", bus: a.id }, 409);
+  for (let i = 0; i < 17; i++) {
+    const account = person("Cupo" + i);
+    await sign(account, "register");
+    await call(account, buy);
+  }
+  assert.equal(
+    (await call(admin)).buses.find((m) => m.id === a.id).live.free,
+    0,
+  );
+  await call(other, buy, 400);
+  await call(user, { action: "cancel" });
+  await call(other, buy);
+});
+
+test("CA-09 | GPS del conductor asignado, llegada y retiro de la ubicación", async () => {
+  const { readFileSync } = await import("node:fs");
+  const [lat, lon] = JSON.parse(readFileSync("public/santacruz.json", "utf8"))
+    .points[101];
+  await call(admin, { action: "simulate", on: false });
+  const pos = { action: "gps", lat, lon, bus: a.id, direction: "ida" };
+  await call(second, pos, 403);
+  await call(first, pos);
+  const bus = async () => (await call(user)).buses.find((u) => u.id === a.id);
+  assert.equal((await bus()).live.here, 101);
+  await call(first, { ...pos, stop: true });
+  assert.equal((await bus()).live.pos, undefined);
 });

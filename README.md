@@ -93,23 +93,7 @@ Abrir en el teléfono la dirección de la red Wi-Fi que aparece en la consola. E
 
 ## Probar viajes con el grupo
 
-Usen celulares, perfiles de navegador o navegadores distintos. Dos pestañas del mismo perfil comparten la sesión. Para probar sin mantener abierta la administración, pueden cerrar esa sesión después de habilitar las cuentas.
-
-1. Registren un pasajero y dos compañeros. El administrador vincula a uno con **Andrea Suárez · 08-12** y al otro con **Diego Rojas · 08-17**. Ambos vuelven a iniciar sesión como conductores. Revisen que ambos micros estén en servicio. Una unidad sin cuenta de conductor activa queda fuera de las opciones de viaje.
-2. El pasajero puede buscar Segundo Anillo, guardar la línea 8 y registrar un cobro de Bs 4,00 con tarifa general de ejemplo de Bs 2,50. El administrador revisa el caso en **Servicio → Reportes**. El pasajero ve la actualización en **Mis reportes**.
-3. En **Mi viaje** el pasajero elige **08-12**, sentido **Ida**, desde **Mercado Abasto** hasta **Centro** e inicia el viaje.
-4. En **Mi micro**, el conductor del 08-12 selecciona el viaje activo, elige **Accidente**, marca **Segundo Anillo** y toca **Confirmar accidente y emitir pase**. Queda un reporte, el micro sale de servicio y el pasajero recibe su QR en **Mi viaje**.
-5. El conductor del 08-17 usa **Escanear QR** o escribe los diez caracteres del pase y toca **Validar pase**. El cobro adicional simulado es de Bs 0,00. El pasajero finaliza el viaje. Para repetir la prueba, el conductor del 08-12 puede volver a poner su unidad en servicio.
-6. Para probar **Fin de ruta**, habiliten además una cuenta con la ficha de **Luis Vega · 21-12**. Inicien en 08-12 desde Mercado Abasto hacia Plan 3000 con conexión en Centro. El conductor del 08-12 confirma el fin del recorrido y el del 21-12 valida el pase hacia Plan 3000 en Vuelta.
-
-### Reglas y límites
-
-- Cada cuenta de usuario puede tener un viaje activo y consultar los cinco últimos finalizados. Se conserva el pasaje inicial. La vigencia de 15 minutos es una regla del piloto.
-- Cada conductor gestiona los viajes de su unidad. La autorización se emite por pasajero. Para un accidente se indica una parada anterior a la bajada dentro del tramo en curso. Para fin de ruta debe existir una conexión planificada en la terminal. No se permite prolongar el viaje si ya se llegó al destino registrado.
-- Se consideran micros en servicio con conductor asignado que pasen por la parada y cubran el tramo en el sentido correcto. Se prioriza llegar al destino sin otro cambio, conservar la línea y recorrer menos paradas. El orden no estima distancias, tiempos de llegada, capacidad, tráfico ni horarios en vivo. Si falta un reemplazo, se puede actualizar la consulta después de habilitar otra unidad compatible.
-- El QR y el código representan el mismo pase. Solo se acepta una validación y el servidor vuelve a comprobar la compatibilidad. El conductor de origen puede renovar el pase vencido. Cerrar el viaje cancela el pase pendiente.
-- En dos dispositivos conectados a la misma instancia, el receptor puede pulsar **Escanear QR** y luego **Validar pase**. La cámara requiere permiso y un contexto compatible, como HTTPS. En la red local por HTTP o sin permiso, ingresar el código manualmente. La app procesa los fotogramas en el navegador.
-- La tabla VIAJE conserva origen, destino, tramo actual e importe simulado. TRANSBORDO registra el motivo, la parada, la autorización, el vencimiento y la validación o cancelación. Para accidentes, el reporte enlaza con INCIDENTE. El esquema agrega dos tablas a las quince del piloto mediante el esquema de MySQL. La migración 0001 se conserva para la variante SQLite. No hace falta borrar la base anterior.
+Abrí la [guía de operación](docs/OPERACION.md) para probar simulación, tickets de 18 cupos, transbordos en terminal, revisión de accidentes, GPS y voz. Los ajustes se encuentran en Servicio. Los conductores operan desde Mi micro. Los pasajeros compran y abordan desde Mi viaje.
 
 ## Paradas intermedias
 
@@ -128,7 +112,7 @@ Las siete líneas comparten 62 paradas distintas. En el piloto se añadieron 43 
 1. Entrá a la línea 8 en sentido Ida. Tocá el marcador 2 o abrí **Ver 8 paradas** y elegí **Barrio Cooper**. También pasa la 96.
 2. Pulsá **Subir aquí**. En **Mi viaje**, elegí **Calle Pari** de destino. Desplegá **4 paradas intermedias** para ver Piraí y Segundo Anillo, Segundo Anillo, La Ramada y Av. Cañoto.
 3. Para planear desde el destino, elegí una parada en la lista y tocá **Bajar aquí**. El formulario conserva la línea y el sentido. Solo permite bajadas posteriores a la subida en el tramo directo.
-4. Si se corta el viaje en Av. Cañoto, la 42 puede recoger al pasajero para Calle Pari si hay una unidad en servicio con chofer. Compartir parada no garantiza un transbordo. El sistema verifica el sentido, el destino y el pase. El fin de ruta sigue requiriendo llegar a la terminal con una conexión prevista.
+4. Los reemplazos por accidente requieren que otra unidad de la misma línea y sentido pase por el punto de encuentro y cubra el tramo pendiente.
 5. En **Servicio → Líneas** se pueden agregar, quitar o reordenar con las flechas entre 2 y 32 paradas diferentes del catálogo por recorrido. La vuelta invierte el orden. Se conservan los itinerarios que ya había personalizado el grupo al actualizar la versión anterior.
 
 Los puntos nuevos se ubican sobre el trazado de cada sentido de circulación. El catálogo de referencias y sus secuencias está en `server/stations.json`. El mapa conserva 3.782 trayectos dirigidos para combinar otras paradas si se edita una línea. Al alejarse, los números más juntos pasan a ser puntos. La lista sigue mostrando el orden completo.
@@ -173,19 +157,19 @@ El generador prepara una copia nueva y deja intacta la original. Revisar la sali
 | design y public | Generador de la cartografía, datos geográficos, ícono e Inter con su licencia |
 | tests | Casos reproducibles con el módulo de pruebas de Node |
 
-La interfaz envía GET y POST a /api/micro. El servidor Node usa mysql2 con consultas parametrizadas. Las 20 tablas de InnoDB incluyen 36 claves foráneas. PARADA representa un sitio, RECORRIDO identifica el sentido de una línea y DETALLE_RECORRIDO guarda el orden de cada parada. Dos líneas pueden compartir una parada sin duplicarla en el catálogo. VIAJE conserva la subida, la bajada y el importe. TRANSBORDO vincula el viaje con la parada del cambio de micro. El piloto admite un horario por línea, precios con dos decimales y una secuencia inversa de vuelta.
+La interfaz envía GET y POST a /api/micro. El servidor Node usa mysql2 con consultas parametrizadas. Las 21 tablas de InnoDB incluyen 36 claves foráneas. PARADA representa un sitio, RECORRIDO identifica el sentido de una línea y DETALLE_RECORRIDO guarda el orden de cada parada. Dos líneas pueden compartir una parada sin duplicarla en el catálogo. VIAJE conserva la subida, la bajada y el importe. TRANSBORDO vincula el viaje con la parada del cambio de micro. El piloto admite un horario por línea, precios con dos decimales y una secuencia inversa de vuelta.
 
-La instalación agrega CUENTA, SESION y FAVORITA mediante `CREATE TABLE IF NOT EXISTS`. CUENTA fija el único rol vigente. Las fichas PASAJERO, CONDUCTOR y ADMINISTRADOR permiten conservar las relaciones históricas. Las contraseñas se guardan con scrypt y sal aleatoria. El navegador recibe una cookie HttpOnly y en SESION se almacena una huella del token. Las migraciones de Drizzle corresponden a SQLite.
+La instalación agrega CUENTA, SESION, FAVORITA y OPERACION mediante `CREATE TABLE IF NOT EXISTS`. CUENTA fija el único rol vigente. Las fichas PASAJERO, CONDUCTOR y ADMINISTRADOR permiten conservar las relaciones históricas. Las contraseñas se guardan con scrypt y sal aleatoria. El navegador recibe una cookie HttpOnly y en SESION se almacena una huella del token. Las migraciones de Drizzle corresponden a SQLite.
 
 ## Alcance
 
-Los horarios, georreferencias de paradas, tarifas, pagos y estados son ejemplos académicos. La aplicación no incorpora seguimiento GPS, control de ocupación, recuperación de contraseña por correo ni comprobación automática de identidad. Usen datos ficticios. Los reportes anteriores siguen disponibles para la administración. Los viajes del perfil compartido y las favoritas locales anteriores quedan sin atribuir a personas nuevas.
+Los horarios, georreferencias de paradas, tarifas, pagos y estados son ejemplos académicos. La aplicación no incorpora GPS en segundo plano, recuperación de contraseña por correo ni comprobación automática de identidad. Usen datos ficticios. Los reportes anteriores siguen disponibles para la administración. Los viajes del perfil compartido y las favoritas locales anteriores quedan sin atribuir a personas nuevas.
 
 Esta versión corresponde a Next.js y MySQL. La demostración D1 es independiente.
 
 ## Verificación
 
 - `npm test` ejecuta la prueba rápida en SQLite temporal y comprueba la geometría del mapa.
-- `npm run test:mysql` ejecuta 36 casos, incluidos seis de cuentas y permisos. Usa bases temporales de nombre aleatorio con prefijo `microsc_test_` y elimina exclusivamente las que crea. Para esta prueba usar una instancia de desarrollo y una cuenta de pruebas con permisos para crear y eliminar esas bases. Se puede especificar en `.env` con `MYSQL_TEST_USER` y `MYSQL_TEST_PASSWORD`. La cuenta normal de la aplicación está limitada a su base.
+- `npm run test:mysql` ejecuta 39 casos, incluidos nueve de cuentas y permisos. Usa bases temporales de nombre aleatorio con prefijo `microsc_test_` y elimina exclusivamente las que crea. Para esta prueba usar una instancia de desarrollo y una cuenta de pruebas con permisos para crear y eliminar esas bases. Se puede especificar en `.env` con `MYSQL_TEST_USER` y `MYSQL_TEST_PASSWORD`. La cuenta normal de la aplicación está limitada a su base.
 - `npm run typecheck` valida los tipos. Después de compilar e iniciar en local, `npm run test:http` en otra terminal revisa las ocho pantallas, la conexión, el mapa y el bloqueo de solicitudes anónimas a los datos.
 - [Registro de pruebas](docs/PRUEBAS.md) incluye entradas, resultados y limitaciones.
