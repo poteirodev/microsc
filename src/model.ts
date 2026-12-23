@@ -74,6 +74,8 @@ export interface Report {
 }
 export interface Data {
   sim: boolean;
+  sampled: number;
+  window?: { opens: number; leaves: number; closes: number };
   ticket?: {
     bus: number;
     origin: number;

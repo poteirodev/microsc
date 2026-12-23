@@ -123,7 +123,7 @@ async function view(run, actor, data) {
     favorites: fav.map((f) => f.id),
   };
 }
-async function micro(db, request, p) {
+async function micro(db, request, p, received) {
   return db.transaction(async (run) => {
     const [[row]] = await run([
       ["SELECT estado FROM OPERACION WHERE id=1" + (p ? " FOR UPDATE" : "")],
@@ -145,7 +145,16 @@ async function micro(db, request, p) {
     const device = actor.role === "usuario" ? "cuenta-" + actor.id : "";
     const snapshot = async () =>
       live(run, await catalog(run, actor, device), actor, state);
-    let data = await snapshot();
+    let data =
+      p?.action === "board"
+        ? await live(
+            run,
+            await catalog(run, actor, device),
+            actor,
+            state,
+            received,
+          )
+        : await snapshot();
     if (p) {
       if (actor.role === "conductor") {
         const bus = data.buses.find((b) => b.driver === actor.driverId);
@@ -158,7 +167,7 @@ async function micro(db, request, p) {
         );
         p.driver = actor.driverId;
       }
-      if (await operate(run, data, actor, state, p)) {
+      if (await operate(run, data, actor, state, p, received)) {
       } else if (p.action === "account") await manage(run, actor, p);
       else if (p.action === "favorite") {
         ensure(
@@ -207,7 +216,23 @@ async function micro(db, request, p) {
       await run([
         ["UPDATE OPERACION SET estado=? WHERE id=1", JSON.stringify(state)],
       ]);
-      data = await snapshot();
+      // No se modificaron las líneas, fichas ni reportes en estas operaciones.
+      if (
+        [
+          "buy",
+          "cancel",
+          "board",
+          "gps",
+          "dispatch",
+          "simulate",
+          "finish",
+          "favorite",
+        ].includes(p.action)
+      ) {
+        if (["board", "finish"].includes(p.action))
+          data.trips = await travelState(run, device);
+        data = await live(run, data, actor, state);
+      } else data = await snapshot();
     }
     return view(run, actor, data);
   });
@@ -215,12 +240,13 @@ async function micro(db, request, p) {
 export async function serve(connect, request, auth = false) {
   try {
     const p = request.method === "POST" ? await body(request) : null;
+    const received = Date.now();
     const db = await connect();
     if (auth) {
       ensure(p, "Acción requerida.", 405);
       return json({ ok: true }, 200, await authenticate(db, request, p));
     }
-    return json(await micro(db, request, p));
+    return json(await micro(db, request, p, received));
   } catch (e) {
     if (e instanceof Problem) return json({ error: e.message }, e.status);
     if (

@@ -58,8 +58,57 @@ function locate(line, dir, time, gps) {
     turn,
   };
 }
-export async function live(run, data, actor, state) {
-  const now = Date.now();
+// Hora del servidor, nunca del teléfono. Solo se toleran demoras con reserva previa.
+export function boardingWindow(ticket, b, line, state, now) {
+  const m = b?.live;
+  if (
+    !m ||
+    !line ||
+    m.issue ||
+    b.state !== "En servicio" ||
+    (!b.linked && !m.virtual)
+  )
+    return;
+  const stop = line[ticket.direction].findIndex((s) => s.id === ticket.origin);
+  if (stop < 0) return;
+  const bought = ticket.bought ?? ticket.until - 3600000;
+  if (now < bought || now >= ticket.until) return;
+  const grace = 20000;
+  let opens, leaves;
+  if (m.simulated && m.phase !== undefined) {
+    const half = (line.ida.length - 1) * leg + dwell;
+    const target = stop * leg + (ticket.direction === "ida" ? 0 : half);
+    const age = (m.phase - target + 2 * half) % (2 * half);
+    opens = now - age * 1000;
+    leaves = opens + dwell * 1000;
+    if (now >= leaves + grace || bought > leaves || leaves < state.start) {
+      opens += 2 * half * 1000;
+      leaves += 2 * half * 1000;
+    }
+  } else if (
+    m.waiting &&
+    m.dir === ticket.direction &&
+    m.here === ticket.origin
+  ) {
+    return { opens: now, leaves: ticket.until, closes: ticket.until };
+  } else if (!m.simulated) {
+    const gps = state.gps[b.id];
+    const last = gps?.last;
+    if (
+      !last ||
+      gps.driver !== b.driver ||
+      gps.dir !== ticket.direction ||
+      last.stop !== ticket.origin
+    )
+      return;
+    opens = last.time;
+    leaves = last.time + 10000;
+    if (bought > leaves) return;
+  } else return;
+  return { opens, leaves, closes: Math.min(ticket.until, leaves + grace) };
+}
+export async function live(run, data, actor, state, now = Date.now()) {
+  data.sampled = now;
   state.tickets ??= {};
   state.dispatch ??= {};
   state.gps ??= {};
@@ -137,6 +186,16 @@ export async function live(run, data, actor, state) {
       delete b.live.eta;
     }
   }
+  if (data.ticket) {
+    const bus = data.buses.find((b) => b.id === data.ticket.bus);
+    data.window = boardingWindow(
+      data.ticket,
+      bus,
+      data.lines.find((l) => l.id === bus?.line),
+      state,
+      now,
+    );
+  } else data.window = undefined;
   for (const t of data.trips) {
     if (t.ended) continue;
     for (const p of t.passes.filter(
@@ -149,7 +208,14 @@ export async function live(run, data, actor, state) {
   }
   return data;
 }
-export async function operate(run, data, actor, state, p) {
+export async function operate(
+  run,
+  data,
+  actor,
+  state,
+  p,
+  received = Date.now(),
+) {
   const now = Date.now(),
     key = actor.id;
   const b = data.buses.find(
@@ -214,7 +280,14 @@ export async function operate(run, data, actor, state, p) {
           Math.abs(p.lat) <= 90 &&
           Math.abs(p.lon) <= 180,
       );
+      const previous = state.gps[b.id];
+      const here = locate(line, p.direction, 0, point([p.lat, p.lon])).here;
       state.gps[b.id] = {
+        last: here
+          ? { stop: here, time: now }
+          : previous?.driver === b.driver && previous.dir === p.direction
+            ? previous.last
+            : undefined,
         driver: b.driver,
         time: now,
         dir: p.direction,
@@ -243,6 +316,7 @@ export async function operate(run, data, actor, state, p) {
       destination: p.destination,
       category: p.category,
       amount: line.fares[p.category],
+      bought: received,
       until: now + 3600000,
     };
   } else if (p.action === "cancel") delete state.tickets[key];
@@ -250,8 +324,9 @@ export async function operate(run, data, actor, state, p) {
     ensure(
       ticket &&
         ticket.bus === b?.id &&
-        m.here === ticket.origin &&
-        m.dir === ticket.direction &&
+        data.window &&
+        data.sampled >= data.window.opens &&
+        data.sampled < data.window.closes &&
         !issue,
       "Esperá al micro en tu parada.",
       409,

@@ -1,3 +1,4 @@
+import { useBoarding } from "./boarding";
 import { eta, Space } from "./Live";
 import React, { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
@@ -585,11 +586,12 @@ export function Travel(
   const [id, setBus] = useState(
     data.buses.find((b) => available(b) && b.line === line.id)?.id || 0,
   );
+  const boarding = useBoarding(data);
   const ticket = data.ticket;
   const reserved = data.buses.find((b) => b.id === ticket?.bus);
   if (ticket && reserved) {
     const m = reserved.live;
-    const arrived = m.dir === ticket.direction && m.here === ticket.origin;
+    const arrived = boarding.open;
     return (
       <main className="page">
         <section className="panel stack travel">
@@ -600,9 +602,12 @@ export function Travel(
           <div className="control stack">
             <h2>
               {arrived
-                ? "Tu micro llegó"
+                ? boarding.late
+                  ? "¿Ya subiste?"
+                  : "Tu micro llegó"
                 : eta(
-                    m.schedule?.[ticket.direction]?.[ticket.origin] ??
+                    boarding.eta ??
+                      m.schedule?.[ticket.direction]?.[ticket.origin] ??
                       (m.dir === ticket.direction
                         ? m.eta?.[ticket.origin]
                         : undefined),
@@ -611,6 +616,12 @@ export function Travel(
             <p>
               Subida en {name(data, ticket.origin)} · {ticket.direction}
             </p>
+            {arrived && (
+              <small>
+                {boarding.late ? "Solo confirmá si ya estás a bordo. " : ""}
+                Tiempo para confirmar · {boarding.left} s
+              </small>
+            )}
             <Space bus={reserved} />
             <small>
               {money(ticket.amount)} · Reserva hasta las{" "}
@@ -628,11 +639,16 @@ export function Travel(
                 )
               }
             >
-              Subir al bus
+              {props.busy
+                ? "Procesando…"
+                : boarding.late
+                  ? "Confirmar que subí"
+                  : "Subir al bus"}
             </button>
           )}
           <button
             className="lightBtn"
+            disabled={props.busy}
             onClick={() =>
               props.save({ action: "cancel" }, "Reserva cancelada")
             }

@@ -38,3 +38,11 @@ El piloto estima la llegada por la distancia sobre el trazado y una velocidad de
 El mapa calcula el movimiento de los micros simulados sobre la ruta completa a partir de la última fase recibida del servidor. Si la conexión se interrumpe, esas posiciones siguen siendo estimaciones. El GPS real depende de las lecturas del teléfono.
 
 La ruta /api/events envía avisos SSE sin datos de pasajeros. Cada sesión recupera sus propios datos después de un cambio. Los avisos se comparten dentro de una instancia Node. Como respaldo, la pestaña visible vuelve a consultar la API cada tres segundos y al recuperar conexión. La disponibilidad, los pases y el abordaje siempre requieren confirmación del servidor.
+
+## Alerta de llegada y conexiones lentas
+
+Comprá el ticket y dejá la app abierta. Al llegar al origen del ticket en el sentido elegido, se muestra una ventana de confirmación, incluso si estás en otra pantalla de pasajero. La aplicación intenta reproducir dos notas una vez por llegada. La reproducción depende del navegador, los permisos y el volumen del dispositivo. Cerrar el aviso conserva la reserva. Se puede confirmar en Mi viaje. No se envían notificaciones del sistema con el teléfono bloqueado.
+
+En simulación la parada automática dura 12 segundos. Para contrarrestar la demora de red, una persona que reservó antes de la salida dispone de 20 segundos adicionales para confirmar que ya subió. En modo GPS se usa la última lectura de la parada en el sentido correcto, con 10 segundos de vigencia inicial y 20 adicionales. El servidor toma la hora de recepción del pedido completo antes de consultar MySQL. El reloj del celular sirve solo para visualizar la cuenta regresiva. Si la solicitud llega al servidor fuera del plazo, la subida se rechaza.
+
+Las seis consultas fijas del catálogo viajan juntas a MySQL. Las consultas con datos variables siguen utilizando parámetros. Al comprar o subir, la respuesta reutiliza el catálogo de la transacción en curso. La lentitud del proveedor o un arranque en frío aún pueden retrasar la respuesta.

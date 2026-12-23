@@ -373,3 +373,41 @@
   font-size: 0.92rem;
   display: block;
 }
+dialog:has(.arrival) {
+  max-width: min(430px, 94vw);
+}
+.arrivalCard,
+.arrivalTime,
+.arrival h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.arrivalCard {
+  background: linear-gradient(115deg, #62132d, #971e49);
+  color: white;
+  border-radius: 16px;
+  padding: 18px;
+  gap: 16px;
+}
+.arrivalCard strong {
+  font-size: 1.25rem;
+}
+.arrivalCard small {
+  display: block;
+  color: #ffe1ed;
+  margin-top: 4px;
+}
+.arrival h3 {
+  color: #711433;
+  margin-bottom: 6px;
+}
+.arrivalTime {
+  justify-content: space-between;
+  color: #711433;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.arrivalTime b {
+  font-size: 1.25rem;
+}

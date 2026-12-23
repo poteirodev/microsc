@@ -53,7 +53,7 @@ export async function prepare(db) {
   await db(commands);
 }
 export async function read(db, passenger = 1) {
-  const [lines, stops, visits, fares, buses, drivers, reports] = await db([
+  const queries = [
     [
       `SELECT l.id_linea id,l.numero num,l.nombre name,h.hora_inicio start,h.hora_fin end,h.dias_servicio days
      FROM LINEA l JOIN HORARIO h USING(id_linea) ORDER BY CAST(numero AS SIGNED),numero`,
@@ -80,7 +80,13 @@ export async function read(db, passenger = 1) {
      ${passenger === null ? "" : "WHERE r.id_pasajero=?"} ORDER BY r.fecha DESC,r.id_reporte DESC`,
       ...(passenger === null ? [] : [passenger]),
     ],
-  ]);
+  ];
+  const [lines, stops, visits, fares, buses, drivers, reports] = db.catalog
+    ? [
+        ...(await db.catalog(queries.slice(0, 6))),
+        ...(await db(queries.slice(6))),
+      ]
+    : await db(queries);
   for (const s of stops) s.kind = stopKind(s.id);
   const stopMap = new Map(stops.map((s) => [s.id, s]));
   for (const l of lines) {

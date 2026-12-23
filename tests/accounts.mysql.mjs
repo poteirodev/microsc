@@ -151,6 +151,38 @@ test("SIM-01 | Siete líneas sin cuentas de conductor y subida virtual", async (
   assert.ok((await call(user)).buses.every((b) => !b.live.pos));
 });
 
+test("SUB-01 | Tolerancia de red y rechazo tras el límite, sin confiar en el reloj del cliente", async () => {
+  const data = await call(admin, { action: "simulate", on: true });
+  const bus = data.buses.find((b) => b.code === "08-12").id;
+  const purchase = {
+    action: "buy",
+    bus,
+    direction: "ida",
+    origin: 101,
+    destination: 103,
+    category: "General",
+  };
+  await call(user, purchase);
+  const now = Date.now();
+  const shift = async (age) =>
+    db.query([
+      [
+        "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?, ?, ?)",
+        now - age,
+        '$.tickets."' + user.id + '".bought',
+        now - 60000,
+      ],
+    ]);
+  await shift(40000);
+  await call(user, { action: "board", bus, time: now - 40000 }, 409);
+  await shift(20000);
+  const result = await call(user, { action: "board", bus });
+  const t = result.trips[0];
+  assert.equal(t.bus, bus);
+  await call(user, { action: "board", bus }, 409);
+  await call(user, { action: "finish", trip: t.id, version: t.version });
+  await call(admin, { action: "simulate", on: false });
+});
 test("CA-02 | Favoritas y reportes por cuenta. Revisión con administrador real", async () => {
   await call(user, { action: "favorite", line: 8, enabled: true });
   const data = await call(user, {

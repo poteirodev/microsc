@@ -1,4 +1,5 @@
 "use client";
+import { Arrival, enableChime } from "./Arrival";
 import React, {
   createContext,
   useContext,
@@ -101,6 +102,11 @@ export default function App({ children }: { children: React.ReactNode }) {
     sending = useRef(false);
   const allowed = data ? pages[data.me.role] : [];
   const role = data?.me.role;
+  useEffect(() => {
+    const prepareAudio = () => enableChime();
+    window.addEventListener("pointerup", prepareAudio, { once: true });
+    return () => window.removeEventListener("pointerup", prepareAudio);
+  }, []);
   const sessionId = useRef<number | null>(null);
   const Role =
     role === "admin"
@@ -127,7 +133,7 @@ export default function App({ children }: { children: React.ReactNode }) {
       return;
     }
     sessionId.current = next.me.id;
-    const received = performance.now();
+    const received = performance.now() - Math.max(0, next.clock - next.sampled);
     for (const b of next.buses) b.live.received = received;
     load(next);
     setLogin(false);
@@ -140,7 +146,7 @@ export default function App({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/micro", {
         cache: "no-store",
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(45000),
       });
       const body = await res.json();
       if (turn !== order.current) return;
@@ -161,6 +167,7 @@ export default function App({ children }: { children: React.ReactNode }) {
   }
   const save: Save = async (payload, message) => {
     if (sending.current || !data) return false;
+    if (payload.action === "buy") enableChime();
     sending.current = true;
     order.current++;
     lock(true);
@@ -249,7 +256,9 @@ export default function App({ children }: { children: React.ReactNode }) {
       events.onerror = invalidate;
     }
     window.addEventListener("online", invalidate);
-    const timer = setInterval(update, 3000);
+    const timer = setInterval(() => {
+      if (!polling.current) update();
+    }, 3000);
     return () => {
       disposed = true;
       events?.close();
@@ -300,6 +309,7 @@ export default function App({ children }: { children: React.ReactNode }) {
       sending.current = false;
     }
   }
+
   const reserved = data?.buses.find((b) => b.id === data.ticket?.bus);
   const line = data?.lines.find((l) => l.id === selected) || data?.lines[0];
   if (view < 0) return children;
@@ -425,27 +435,25 @@ export default function App({ children }: { children: React.ReactNode }) {
           }}
         />
       )}
-      {view !== 6 &&
-        data.ticket &&
-        reserved &&
-        reserved.live.here === data.ticket.origin &&
-        reserved.live.dir === data.ticket.direction && (
-          <button
-            className="toast"
-            disabled={busy}
-            onClick={async () => {
-              if (
-                await save(
-                  { action: "board", bus: reserved.id },
-                  "Ya estás a bordo",
-                )
+      {data.ticket && reserved && (
+        <Arrival
+          key={data.ticket.until}
+          data={data}
+          bus={reserved}
+          busy={busy}
+          error={warning || error}
+          onTrip={view === 6}
+          board={async () => {
+            if (
+              await save(
+                { action: "board", bus: reserved.id },
+                "Ya estás a bordo",
               )
-                go(6);
-            }}
-          >
-            Llegó el {reserved.code} · Subir al bus
-          </button>
-        )}
+            )
+              go(6);
+          }}
+        />
+      )}
       {notice && (
         <div className="toast" role="status">
           {notice}

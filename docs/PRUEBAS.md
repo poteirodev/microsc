@@ -4,10 +4,11 @@ Se ejecutó la suite con Node.js 24.24.0 con MySQL Community Server 8.4.13 y con
 
 ## Cuentas en MySQL
 
-Los diez casos de [accounts.mysql.mjs](../tests/accounts.mysql.mjs) usan los controladores de acceso y de operaciones de la aplicación. Cada persona recibe su propia cookie. Los registros de prueba usan credenciales aleatorias.
+Los once casos de [accounts.mysql.mjs](../tests/accounts.mysql.mjs) usan los controladores de acceso y de operaciones de la aplicación. Cada persona recibe su propia cookie. Los registros de prueba usan credenciales aleatorias.
 
 | Caso | Resultado verificado |
 | --- | --- |
+| SUB-01 | Confirmación con demora, rechazo fuera del plazo y bloqueo del doble abordaje |
 | SIM-01 | Flota de 17 micros en siete líneas sin cuentas de conductor, abordaje y apagado |
 | CA-01 | Solicitudes anónimas rechazadas, alta como usuario, correo único y control de permisos en el servidor |
 | CA-02 | Favoritas y reportes privados con identificación de quien revisa |
@@ -19,7 +20,7 @@ Los diez casos de [accounts.mysql.mjs](../tests/accounts.mysql.mjs) usan los con
 | CA-08 | El cupo 19 se rechaza, cancelar libera capacidad y se impide el abordaje anticipado |
 | CA-09 | GPS con coordenadas de prueba, detección de llegada, identidad del conductor y retiro de ubicación |
 
-Se ejecutaron 40 casos con MySQL en total. Los 30 casos CP reproducen el piloto anterior y los diez casos CA y SIM usan los controladores actuales. La cámara, la voz y el GPS en calle quedan pendientes de verificación física.
+Se ejecutaron 41 casos con MySQL en total. Los 30 casos CP reproducen el piloto anterior y los once casos CA, SIM y SUB usan los controladores actuales. La cámara, la voz y el GPS en calle quedan pendientes de verificación física.
 
 ## Regresión del piloto
 

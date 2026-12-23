@@ -85,7 +85,11 @@ export async function initSchema(db) {
 }
 
 export async function openMySQL(options = settings()) {
-  const pool = mysql.createPool({ ...options, connectionLimit: 4 });
+  const pool = mysql.createPool({
+    ...options,
+    connectionLimit: 4,
+    multipleStatements: true,
+  });
   const transaction = async (work) => {
     const connection = await pool.getConnection();
     try {
@@ -107,6 +111,21 @@ export async function openMySQL(options = settings()) {
           results.push(Array.isArray(rows) ? rows : []);
         }
         return results;
+      };
+      // Un solo viaje de red para los SELECT constantes del catálogo.
+      // Los datos variables siguen pasando por execute con parámetros.
+      query.catalog = async (staticReads) => {
+        if (
+          staticReads.some(
+            (op) =>
+              op.length !== 1 || !/^SELECT /i.test(op[0]) || /[;?]/.test(op[0]),
+          )
+        )
+          throw Error("Consulta no estática");
+        const [rows] = await connection.query(
+          staticReads.map((op) => op[0]).join(";\n"),
+        );
+        return rows;
       };
       const value = await work(query);
       await connection.commit();
