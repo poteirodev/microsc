@@ -4,6 +4,13 @@ import { ensure } from "./accounts.mjs";
 import { travelChanges } from "./transfers.mjs";
 import { replacements, itinerary, available } from "./planner.mjs";
 let city;
+const dwell = 12,
+  leg = 60;
+function along(at, time) {
+  const i = Math.min(at.length - 1, Math.floor(time / leg));
+  const progress = Math.max(0, ((time % leg) - dwell) / (leg - dwell));
+  return at[i] + progress * ((at[i + 1] ?? at[i]) - at[i]);
+}
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function locate(line, dir, time, gps) {
   city ??= JSON.parse(
@@ -41,12 +48,9 @@ function locate(line, dir, time, gps) {
     return { d, best };
   }
   const at = pins.map((p) => nearest(p).d);
-  let index = Math.floor(time / 60),
-    step = time % 60;
-  let d =
-    at[index] +
-    Math.max(0, (step - 35) / 25) * ((at[index + 1] ?? at[index]) - at[index]);
-  let here = step < 35 ? index : -1;
+  const index = Math.floor(time / leg);
+  let d = along(at, time);
+  let here = time % leg < dwell ? index : -1;
   if (gps) {
     const match = nearest(gps);
     if (match.best > 110) return { pos: gps, off: true, dir };
@@ -89,6 +93,10 @@ function locate(line, dir, time, gps) {
     pickup: stops[here]?.id || next?.id,
     dir,
     pos: gps || posAt(d),
+    // Trayectoria corta en metros, independiente de la escala del mapa.
+    trail: gps
+      ? undefined
+      : Array.from({ length: 41 }, (_, i) => posAt(along(at, time + i / 4))),
     here: stops[here]?.id,
     eta,
     next: next?.name,
@@ -126,13 +134,16 @@ export async function live(run, data, actor, state) {
         const n = line.ida.length,
           offset = data.buses.filter((m) => m.line === b.line).indexOf(b);
         const dispatch = state.dispatch[b.id];
-        const phase = dispatch
-          ? ((dispatch.dir === "ida" ? 0 : n * 60) +
-              (dispatch.start ? (now - dispatch.start) / 1000 : 0)) %
-            (n * 120)
-          : ((now - state.start) / 1000 + n * 120 * 50 - offset * 67) %
-            (2 * n * 60);
-        loc = locate(line, phase < n * 60 ? "ida" : "vuelta", phase % (n * 60));
+        const half = (n - 1) * leg + dwell,
+          cycle = 2 * half;
+        const elapsed = dispatch
+          ? (dispatch.dir === "ida" ? 0 : half) +
+            (dispatch.start ? dwell + (now - dispatch.start) / 1000 : 0)
+          : (now - state.start) / 1000 -
+            offset * 67 +
+            (line.id === 8 ? 0 : 15 + ((line.id * 13) % 34));
+        const phase = ((elapsed % cycle) + cycle) % cycle;
+        loc = locate(line, phase < half ? "ida" : "vuelta", phase % half);
         loc.waiting = dispatch?.start === 0;
         loc.schedule = {};
         for (const direction of ["ida", "vuelta"])
@@ -143,16 +154,17 @@ export async function live(run, data, actor, state) {
                 ? 0
                 : Math.ceil(
                     (i * 60 +
-                      (direction === "ida" ? 0 : n * 60) -
+                      (direction === "ida" ? 0 : half) -
                       phase +
-                      120 * n) %
-                      (120 * n),
+                      cycle) %
+                      cycle,
                   ),
             ]),
           );
       } else if (tracking) loc = locate(line, gps.dir, 0, gps.pos);
     }
     if (loc.waiting) {
+      delete loc.trail;
       loc.schedule = { [loc.dir]: { [loc.here]: 0 } };
       delete loc.seconds;
     }

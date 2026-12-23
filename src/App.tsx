@@ -131,6 +131,7 @@ export default function App({ children }: { children: React.ReactNode }) {
     setLogin(false);
     setError("");
   }
+  const polling = useRef(false);
   async function refresh() {
     if (sending.current) return;
     const turn = ++order.current;
@@ -194,8 +195,16 @@ export default function App({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refresh();
     const update = () => {
-      if (document.visibilityState === "visible" && sessionId.current)
-        refresh();
+      if (
+        document.visibilityState === "visible" &&
+        sessionId.current &&
+        !polling.current
+      ) {
+        polling.current = true;
+        refresh().finally(() => {
+          polling.current = false;
+        });
+      }
     };
     const click = (e: PointerEvent) => {
       if (!panel.current?.contains(e.target as Node)) toggle(false);

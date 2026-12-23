@@ -1,3 +1,5 @@
+import { useLayoutEffect } from "react";
+import { type Bus } from "./model";
 import { useMicro } from "./App";
 import React, { useRef, useState, useEffect, useMemo } from "react";
 import {
@@ -396,24 +398,9 @@ function CityView({
               .filter(
                 (b) => b.live.pos && (mode !== "line" || b.line === line.id),
               )
-              .map((b) => {
-                const [x, y] = screen(b.live.pos!);
-                return (
-                  <span
-                    key={b.id}
-                    className="moving"
-                    style={{
-                      background: b.live.simulated ? "#761634" : "#086655",
-                      marginTop: b.live.dir === "vuelta" ? 38 : 0,
-                      transform: "translate(" + x + "px," + y + "px)",
-                    }}
-                  >
-                    <BusFront size={15} />
-                    {b.live.simulated ? "SIM" : "GPS"} {b.code} ·{" "}
-                    {b.live.free || "Lleno"}
-                  </span>
-                );
-              })}
+              .map((b) => (
+                <Vehicle key={b.id} bus={b} view={current} />
+              ))}
             {known &&
               stops.map((s, i) => {
                 const first = i === 0,
@@ -550,5 +537,58 @@ function CityView({
         </span>
       </div>
     </div>
+  );
+}
+
+// La cámara se aplica en el mismo fotograma. Sólo avanza el vehículo.
+function Vehicle({ bus, view }: { bus: Bus; view: View }) {
+  const marker = useRef<HTMLSpanElement>(null);
+  const camera = useRef(view);
+  const { pos, trail, simulated, dir, free, waiting, here } = bus.live;
+  const paint = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    camera.current = view;
+    paint.current();
+  }, [view]);
+  useLayoutEffect(() => {
+    const el = marker.current;
+    if (!el || !pos) return;
+    const start = performance.now();
+    let frame = 0;
+    const update = () => {
+      let p = pos;
+      if (trail?.length) {
+        const f = Math.min(trail.length - 1, (performance.now() - start) / 250);
+        const i = Math.floor(f),
+          a = trail[i],
+          b = trail[i + 1] || a;
+        p = [a[0] + (f - i) * (b[0] - a[0]), a[1] + (f - i) * (b[1] - a[1])];
+      }
+      const [x, y] = pixel(p, camera.current);
+      el.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+    };
+    paint.current = update;
+    const tick = () => {
+      update();
+      if (trail && performance.now() - start < (trail.length - 1) * 250)
+        frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [pos, trail]);
+  return (
+    <span
+      ref={marker}
+      className="moving"
+      data-code={bus.code}
+      style={{
+        background: simulated ? "#761634" : "#086655",
+        marginTop: dir === "vuelta" ? 38 : 0,
+      }}
+    >
+      <BusFront size={15} />
+      {simulated ? "SIM" : "GPS"} {bus.code} · {free || "Lleno"}
+      {waiting ? " · En espera" : here ? " · Parada" : ""}
+    </span>
   );
 }

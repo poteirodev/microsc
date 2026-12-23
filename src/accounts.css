@@ -321,7 +321,8 @@
   border-radius: 16px;
   padding: 5px 8px;
   box-shadow: 0 3px 9px #3002;
-  transition: transform 2.8s linear;
+  transition: none;
+  will-change: transform;
   white-space: nowrap;
 }
 .control {
