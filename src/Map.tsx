@@ -1,3 +1,4 @@
+import { circuit } from "./motion.mjs";
 import { useLayoutEffect } from "react";
 import { type Bus } from "./model";
 import { useMicro } from "./App";
@@ -399,7 +400,13 @@ function CityView({
                 (b) => b.live.pos && (mode !== "line" || b.line === line.id),
               )
               .map((b) => (
-                <Vehicle key={b.id} bus={b} view={current} />
+                <Vehicle
+                  city={city}
+                  line={data.lines.find((l) => l.id === b.line)!}
+                  key={b.id}
+                  bus={b}
+                  view={current}
+                />
               ))}
             {known &&
               stops.map((s, i) => {
@@ -541,10 +548,30 @@ function CityView({
 }
 
 // La cámara se aplica en el mismo fotograma. Sólo avanza el vehículo.
-function Vehicle({ bus, view }: { bus: Bus; view: View }) {
+function Vehicle({
+  bus,
+  view,
+  city,
+  line,
+}: {
+  bus: Bus;
+  view: View;
+  city: MapData;
+  line: Line;
+}) {
   const marker = useRef<HTMLSpanElement>(null);
   const camera = useRef(view);
-  const { pos, trail, simulated, dir, free, waiting, here } = bus.live;
+  const { pos, phase, received, simulated, dir, free, waiting, here } =
+    bus.live;
+  const routeKey = JSON.stringify([
+    line.ida.map((s) => s.id),
+    line.vuelta.map((s) => s.id),
+  ]);
+  const sample = useMemo(
+    () => (simulated ? circuit(city, line) : null),
+    [city, routeKey, simulated],
+  );
+  const label = useRef<HTMLSpanElement>(null);
   const paint = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     camera.current = view;
@@ -553,16 +580,27 @@ function Vehicle({ bus, view }: { bus: Bus; view: View }) {
   useLayoutEffect(() => {
     const el = marker.current;
     if (!el || !pos) return;
-    const start = performance.now();
+    const start = received ?? performance.now();
     let frame = 0;
     const update = () => {
       let p = pos;
-      if (trail?.length) {
-        const f = Math.min(trail.length - 1, (performance.now() - start) / 250);
-        const i = Math.floor(f),
-          a = trail[i],
-          b = trail[i + 1] || a;
-        p = [a[0] + (f - i) * (b[0] - a[0]), a[1] + (f - i) * (b[1] - a[1])];
+      if (label.current && phase === undefined)
+        label.current.textContent = waiting
+          ? " · En espera"
+          : here
+            ? " · Parada"
+            : "";
+      if (sample && phase !== undefined) {
+        const state = sample(
+          phase + Math.max(0, performance.now() - start) / 1000,
+        );
+        if (state) {
+          p = state.pos as XY;
+          const text = state.here ? " · Parada" : "";
+          if (label.current && label.current.textContent !== text)
+            label.current.textContent = text;
+          el.style.marginTop = state.reverse ? "38px" : "0px";
+        }
       }
       const [x, y] = pixel(p, camera.current);
       el.style.transform = "translate3d(" + x + "px," + y + "px,0)";
@@ -570,12 +608,11 @@ function Vehicle({ bus, view }: { bus: Bus; view: View }) {
     paint.current = update;
     const tick = () => {
       update();
-      if (trail && performance.now() - start < (trail.length - 1) * 250)
-        frame = requestAnimationFrame(tick);
+      if (sample && phase !== undefined) frame = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [pos, trail]);
+  }, [pos, phase, received, sample, waiting, here]);
   return (
     <span
       ref={marker}
@@ -588,7 +625,9 @@ function Vehicle({ bus, view }: { bus: Bus; view: View }) {
     >
       <BusFront size={15} />
       {simulated ? "SIM" : "GPS"} {bus.code} · {free || "Lleno"}
-      {waiting ? " · En espera" : here ? " · Parada" : ""}
+      <span ref={label}>
+        {waiting ? " · En espera" : here ? " · Parada" : ""}
+      </span>
     </span>
   );
 }

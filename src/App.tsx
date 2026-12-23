@@ -127,6 +127,8 @@ export default function App({ children }: { children: React.ReactNode }) {
       return;
     }
     sessionId.current = next.me.id;
+    const received = performance.now();
+    for (const b of next.buses) b.live.received = received;
     load(next);
     setLogin(false);
     setError("");
@@ -136,7 +138,10 @@ export default function App({ children }: { children: React.ReactNode }) {
     if (sending.current) return;
     const turn = ++order.current;
     try {
-      const res = await fetch("/api/micro", { cache: "no-store" });
+      const res = await fetch("/api/micro", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      });
       const body = await res.json();
       if (turn !== order.current) return;
       if (res.status === 401) {
@@ -194,7 +199,15 @@ export default function App({ children }: { children: React.ReactNode }) {
   };
   useEffect(() => {
     refresh();
+    let queued = false,
+      disposed = false;
     const update = () => {
+      if (disposed) return;
+      if (polling.current || sending.current) {
+        queued = true;
+        return;
+      }
+      queued = false;
       if (
         document.visibilityState === "visible" &&
         sessionId.current &&
@@ -203,6 +216,7 @@ export default function App({ children }: { children: React.ReactNode }) {
         polling.current = true;
         refresh().finally(() => {
           polling.current = false;
+          if (queued && !disposed) update();
         });
       }
     };
@@ -219,15 +233,35 @@ export default function App({ children }: { children: React.ReactNode }) {
     document.addEventListener("keydown", key);
     document.addEventListener("visibilitychange", changed);
     window.addEventListener("pageshow", changed);
+    let events: EventSource | undefined;
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    const invalidate = () => {
+      if (!debounce)
+        debounce = setTimeout(() => {
+          debounce = undefined;
+          update();
+        }, 120);
+    };
+    if (role && typeof EventSource !== "undefined") {
+      events = new EventSource("/api/events");
+      events.onmessage = invalidate;
+      events.onopen = invalidate;
+      events.onerror = invalidate;
+    }
+    window.addEventListener("online", invalidate);
     const timer = setInterval(update, 3000);
     return () => {
+      disposed = true;
+      events?.close();
+      clearTimeout(debounce);
+      window.removeEventListener("online", invalidate);
       clearInterval(timer);
       document.removeEventListener("pointerdown", click);
       document.removeEventListener("keydown", key);
       document.removeEventListener("visibilitychange", changed);
       window.removeEventListener("pageshow", changed);
     };
-  }, [view]);
+  }, [view, role]);
   useEffect(() => {
     if (role && view >= 0 && !pages[role].includes(view))
       router.replace(paths[pages[role][0]]);

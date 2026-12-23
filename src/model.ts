@@ -25,7 +25,8 @@ export interface Line {
 }
 export interface Bus {
   live: {
-    trail?: [number, number][];
+    phase?: number;
+    received?: number;
     simulated: boolean;
     virtual: boolean;
     waiting?: boolean;

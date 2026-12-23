@@ -32,3 +32,9 @@ Hacé esta prueba por separado. En simulación, elegí el 08-17 vacío en Ajuste
 Para probar solo GPS, desactivá la simulación. Abrí la web por HTTPS desde el celular, entrá como conductor, seleccioná el sentido y pulsá **Compartir mi ubicación**. Permití la geolocalización y mantené abierta la pantalla. El mapa muestra la ubicación enviada a las otras cuentas. Usá **Detener GPS** para terminar. Una lectura con más de 30 segundos deja de mostrarse. La posición más reciente puede seguir guardada en MySQL hasta que se detenga manualmente, se reemplace.
 
 El piloto estima la llegada por la distancia sobre el trazado y una velocidad de 20 km/h. Considera llegada a 65 m de la parada. A más de 110 m de la ruta indica desvío. Las instrucciones se calculan a partir de los giros de la polilínea. La voz depende del navegador. La cartografía y el recorrido son académicos. No se incorporan tráfico, señalización vial, recálculo externo, GPS en segundo plano ni validación independiente del teléfono. Usá datos ficticios y probá los controles con el vehículo detenido.
+
+## Actualizaciones en vivo
+
+El mapa calcula el movimiento de los micros simulados sobre la ruta completa a partir de la última fase recibida del servidor. Si la conexión se interrumpe, esas posiciones siguen siendo estimaciones. El GPS real depende de las lecturas del teléfono.
+
+La ruta /api/events envía avisos SSE sin datos de pasajeros. Cada sesión recupera sus propios datos después de un cambio. Los avisos se comparten dentro de una instancia Node. Como respaldo, la pestaña visible vuelve a consultar la API cada tres segundos y al recuperar conexión. La disponibilidad, los pases y el abordaje siempre requieren confirmación del servidor.
