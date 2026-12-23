@@ -26,7 +26,7 @@ export function Space({ bus: b }: { bus: Bus }) {
 export function Fleet() {
   const { data, save, busy } = useMicro();
   const units = data.buses.filter(
-    (b) => b.linked || b.live.issue || b.live.free < 18,
+    (b) => b.linked || b.live.virtual || b.live.issue || b.live.free < 18,
   );
   const [id, select] = useState(0);
   const b = units.find((b) => b.id === id) || units[0];
@@ -44,7 +44,7 @@ export function Fleet() {
       </button>
       <small>
         {data.sim
-          ? "Simulación activa · Movimiento compartido en el mapa"
+          ? "Simulación activa · Los micros con GPS mantienen su ubicación real"
           : "GPS de conductores · Simulación apagada"}
       </small>
       {units.map((u) => {
@@ -52,7 +52,9 @@ export function Fleet() {
         return (
           i && (
             <div className="warning stack" key={u.id}>
-              Accidente · {u.code} · {i.name} · {i.stage}
+              Accidente · {u.code}{" "}
+              {u.live.simulated ? "SIM" : u.live.pos ? "GPS" : ""} · {i.name} ·{" "}
+              {i.stage}
               <button
                 className="primary"
                 disabled={busy}
@@ -82,13 +84,13 @@ export function Fleet() {
             <select value={b.id} onChange={(e) => select(+e.target.value)}>
               {units.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.code} · {Math.round(((18 - u.live.free) / 18) * 100)}%
-                  vendido
+                  {u.code} {u.live.simulated ? "SIM" : u.live.pos ? "GPS" : ""}{" "}
+                  · {Math.round(((18 - u.live.free) / 18) * 100)}% vendido
                 </option>
               ))}
             </select>
           </label>
-          {data.sim && (
+          {b.live.simulated && (
             <div className="stack">
               {(b.live.waiting ? ["start"] : ["ida", "vuelta"]).map((dir) => (
                 <button
@@ -148,10 +150,6 @@ export function Drive({ bus: b }: { bus: Bus }) {
   const line = data.lines.find((l) => l.id === b.line)!;
   const route = line[m.dir || "ida"];
   useEffect(() => {
-    if (data.sim) {
-      set(false);
-      return;
-    }
     if (!gps) return;
     if (!navigator.geolocation) {
       msg("GPS no disponible. Usá HTTPS.");
@@ -178,7 +176,7 @@ export function Drive({ bus: b }: { bus: Bus }) {
       { enableHighAccuracy: true, maximumAge: 3000 },
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, [gps, data.sim, b.id, dir]);
+  }, [gps, b.id, dir]);
   useEffect(() => {
     let valid = true;
     loadCity()
@@ -218,7 +216,7 @@ export function Drive({ bus: b }: { bus: Bus }) {
       valid = false;
     };
   }, [data]);
-  const guide = m.turn?.replace(/^En \d+ m, /, "");
+  const guide = m.simulated ? undefined : m.turn?.replace(/^En \d+ m, /, "");
   useEffect(() => {
     if (voice && guide && "speechSynthesis" in window) {
       const phrase = new SpeechSynthesisUtterance(
@@ -237,34 +235,34 @@ export function Drive({ bus: b }: { bus: Bus }) {
         <BusFront size={20} /> Modo conducción
       </h2>
       <Space bus={b} />
-      {data.sim ? (
-        <small>Simulación · {m.dir}</small>
-      ) : (
-        <>
-          <select
-            aria-label="Sentido GPS"
-            value={dir}
-            onChange={(e) => side(e.target.value)}
-          >
-            <option value="ida">Ida</option>
-            <option value="vuelta">Vuelta</option>
-          </select>
-          <button
-            className="lightBtn"
-            onClick={() => {
-              if (gps)
-                save({ action: "gps", stop: true, bus: b.id }, "GPS detenido");
-              set(!gps);
-            }}
-          >
-            {gps ? "Detener GPS" : "Compartir mi ubicación"}
-          </button>
-          <small>
-            La posición de tu micro se muestra a los usuarios mientras
-            compartís. Mantené la pantalla abierta.
-          </small>
-        </>
-      )}
+      <small>
+        {m.simulated ? "Simulación" : m.pos ? "GPS activo" : "Sin ubicación"} ·{" "}
+        {m.dir}
+      </small>
+      <>
+        <select
+          aria-label="Sentido GPS"
+          value={dir}
+          onChange={(e) => side(e.target.value)}
+        >
+          <option value="ida">Ida</option>
+          <option value="vuelta">Vuelta</option>
+        </select>
+        <button
+          className="lightBtn"
+          onClick={() => {
+            if (gps)
+              save({ action: "gps", stop: true, bus: b.id }, "GPS detenido");
+            set(!gps);
+          }}
+        >
+          {gps ? "Detener GPS" : "Compartir mi ubicación"}
+        </button>
+        <small>
+          La posición de tu micro se muestra a los usuarios mientras compartís.
+          Mantené la pantalla abierta.
+        </small>
+      </>
       {error && <p>{error}</p>}
       {m.pos && (
         <>
@@ -279,8 +277,16 @@ export function Drive({ bus: b }: { bus: Bus }) {
               {m.next} · {eta(m.seconds)}
             </h3>
           )}
-          <button className="lightBtn" onClick={() => speak(!voice)}>
-            {voice ? "Silenciar guía" : "Activar voz"}
+          <button
+            disabled={m.simulated}
+            className="lightBtn"
+            onClick={() => speak(!voice)}
+          >
+            {m.simulated
+              ? "Voz disponible con GPS"
+              : voice
+                ? "Silenciar guía"
+                : "Activar voz"}
           </button>
         </>
       )}

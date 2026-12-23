@@ -127,6 +127,30 @@ test("CA-01 | Alta pública sin permisos especiales y acceso protegido", async (
   });
 });
 
+test("SIM-01 | Siete líneas sin cuentas de conductor y subida virtual", async () => {
+  await call(admin, { action: "simulate", on: true });
+  const data = await call(user);
+  const fleet = data.buses.filter((b) => b.live.pos);
+  assert.equal(fleet.length, 17);
+  assert.equal(new Set(fleet.map((b) => b.line)).size, 7);
+  assert.ok(fleet.every((b) => b.live.virtual && !b.live.scan));
+  const b = fleet.find((b) => !b.driver);
+  const route = data.lines.find((l) => l.id === b.line).ida;
+  await call(admin, { action: "dispatch", bus: b.id, dir: "ida" });
+  await call(user, {
+    action: "buy",
+    bus: b.id,
+    origin: route[0].id,
+    destination: route.at(-1).id,
+    direction: "ida",
+    category: "General",
+  });
+  const trip = (await call(user, { action: "board", bus: b.id })).trips[0];
+  await call(user, { action: "finish", trip: trip.id, version: trip.version });
+  await call(admin, { action: "simulate", on: false });
+  assert.ok((await call(user)).buses.every((b) => !b.live.pos));
+});
+
 test("CA-02 | Favoritas y reportes por cuenta. Revisión con administrador real", async () => {
   await call(user, { action: "favorite", line: 8, enabled: true });
   const data = await call(user, {
@@ -390,6 +414,12 @@ test("CA-09 | GPS del conductor asignado, llegada y retiro de la ubicación", as
   await call(second, pos, 403);
   await call(first, pos);
   const bus = async () => (await call(user)).buses.find((u) => u.id === a.id);
+  assert.equal((await bus()).live.here, 101);
+  await call(admin, { action: "simulate", on: true });
+  assert.equal((await bus()).live.simulated, false);
+  assert.equal((await bus()).live.here, 101);
+  assert.ok((await call(user)).buses.some((b) => b.live.virtual && b.live.pos));
+  await call(admin, { action: "simulate", on: false });
   assert.equal((await bus()).live.here, 101);
   await call(first, { ...pos, stop: true });
   assert.equal((await bus()).live.pos, undefined);

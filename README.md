@@ -170,6 +170,6 @@ Esta versión corresponde a Next.js y MySQL. La demostración D1 es independient
 ## Verificación
 
 - `npm test` ejecuta la prueba rápida en SQLite temporal y comprueba la geometría del mapa.
-- `npm run test:mysql` ejecuta 39 casos, incluidos nueve de cuentas y permisos. Usa bases temporales de nombre aleatorio con prefijo `microsc_test_` y elimina exclusivamente las que crea. Para esta prueba usar una instancia de desarrollo y una cuenta de pruebas con permisos para crear y eliminar esas bases. Se puede especificar en `.env` con `MYSQL_TEST_USER` y `MYSQL_TEST_PASSWORD`. La cuenta normal de la aplicación está limitada a su base.
+- `npm run test:mysql` ejecuta 40 casos, incluidos diez de cuentas y permisos. Usa bases temporales de nombre aleatorio con prefijo `microsc_test_` y elimina exclusivamente las que crea. Para esta prueba usar una instancia de desarrollo y una cuenta de pruebas con permisos para crear y eliminar esas bases. Se puede especificar en `.env` con `MYSQL_TEST_USER` y `MYSQL_TEST_PASSWORD`. La cuenta normal de la aplicación está limitada a su base.
 - `npm run typecheck` valida los tipos. Después de compilar e iniciar en local, `npm run test:http` en otra terminal revisa las ocho pantallas, la conexión, el mapa y el bloqueo de solicitudes anónimas a los datos.
 - [Registro de pruebas](docs/PRUEBAS.md) incluye entradas, resultados y limitaciones.

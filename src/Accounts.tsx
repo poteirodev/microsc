@@ -55,8 +55,8 @@ export default function Accounts() {
           <div className="roleHint">
             <Info size={19} />
             <span>
-              Para habilitar viajes, asigná el rol Conductor a una cuenta y
-              vinculala a una ficha con un micro en servicio.
+              Para mostrar micros virtuales, activá la simulación en Servicio.
+              Para GPS y validación de pases, asigná cuentas de conductor.
             </span>
           </div>
         )}

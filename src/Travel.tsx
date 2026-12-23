@@ -53,7 +53,9 @@ const stamp = (n: number) =>
   new Date(n - 14400000).toISOString().slice(0, 16).replace("T", " · ");
 const sense = (s: string) => (s === "ida" ? "Ida" : "Vuelta");
 const owner = (data: Data, b: Bus) =>
-  data.drivers.find((d) => d.id === b.driver)?.name;
+  b.live.virtual
+    ? "Micro virtual"
+    : data.drivers.find((d) => d.id === b.driver)?.name;
 const showTime = (n: number) =>
   String(Math.floor(n / 60)).padStart(2, "0") +
   ":" +

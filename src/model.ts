@@ -25,6 +25,8 @@ export interface Line {
 }
 export interface Bus {
   live: {
+    simulated: boolean;
+    virtual: boolean;
     waiting?: boolean;
     dir?: "ida" | "vuelta";
     pos?: [number, number];

@@ -390,7 +390,10 @@ function StopList({
     .map((l) => l.num);
   const traveling = data.trips.some((t) => t.mine && !t.ended);
   const ready = data.buses.some(
-    (b) => b.line === line.id && b.state === active && b.driver != null,
+    (b) =>
+      b.line === line.id &&
+      b.state === active &&
+      (b.driver != null || b.live.virtual),
   );
   useEffect(() => {
     const box = list.current;

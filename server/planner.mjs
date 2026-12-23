@@ -1,7 +1,10 @@
 // Planificador compartido. Un tramo debe respetar el orden de las paradas.
 // No se infieren proximidad, horarios de llegada ni disponibilidad de asientos.
 export function available(bus) {
-  return bus?.state === "En servicio" && bus.driver != null;
+  return (
+    bus?.state === "En servicio" &&
+    (bus.driver != null || bus.live?.virtual === true)
+  );
 }
 export function segment(line, direction, from, to) {
   const route = line?.[direction];
@@ -16,7 +19,8 @@ export function replacements(data, trip, stop, reason) {
   if (!original) return [];
   const choices = [];
   for (const bus of data.buses) {
-    if (!available(bus) || bus.id === original.id) continue;
+    if (bus.live?.virtual || !available(bus) || bus.id === original.id)
+      continue;
     const same = bus.line === original.line;
     if (!bus.live && reason === "Fin de ruta" && same) continue;
     const line = data.lines.find((l) => l.id === bus.line);

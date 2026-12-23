@@ -84,10 +84,9 @@ async function catalog(run, actor, device) {
     ["SELECT id_conductor id FROM CUENTA WHERE rol='conductor' AND activo=1"],
   ]);
   const active = new Set(linked.map((d) => d.id));
-  // Conservamos la flota del piloto. Solo se viaja o transborda con un conductor habilitado.
+  // El modo operativo decide la disponibilidad después de identificar las cuentas.
   for (const b of data.buses) {
     b.linked = active.has(b.driver);
-    if (!admin && !b.linked) b.state = "Fuera de servicio";
   }
   return { ...data, trips: await travelState(run, device) };
 }

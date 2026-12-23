@@ -402,10 +402,15 @@ function CityView({
                   <span
                     key={b.id}
                     className="moving"
-                    style={{ transform: "translate(" + x + "px," + y + "px)" }}
+                    style={{
+                      background: b.live.simulated ? "#761634" : "#086655",
+                      marginTop: b.live.dir === "vuelta" ? 38 : 0,
+                      transform: "translate(" + x + "px," + y + "px)",
+                    }}
                   >
                     <BusFront size={15} />
-                    {b.code} · {b.live.free || "Lleno"}
+                    {b.live.simulated ? "SIM" : "GPS"} {b.code} ·{" "}
+                    {b.live.free || "Lleno"}
                   </span>
                 );
               })}

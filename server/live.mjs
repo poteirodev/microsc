@@ -114,13 +114,17 @@ export async function live(run, data, actor, state) {
     const taken = data.trips.filter((t) => !t.ended && t.bus === b.id).length;
     const held = tickets.filter((t) => t.bus === b.id).length;
     let loc = {};
-    if (b.linked && available(b) && line) {
-      const gps = state.gps[b.id];
-      if (data.sim) {
+    const gps = state.gps[b.id];
+    const tracking =
+      b.linked && gps?.driver === b.driver && now - gps.time < 30000;
+    const simulated =
+      data.sim && !tracking && b.state === "En servicio" && !issue;
+    if (!b.linked && !simulated && actor.role !== "admin")
+      b.state = "Fuera de servicio";
+    if (b.state === "En servicio" && !issue && line) {
+      if (simulated) {
         const n = line.ida.length,
-          offset = data.buses
-            .filter((m) => m.line === b.line && m.linked)
-            .indexOf(b);
+          offset = data.buses.filter((m) => m.line === b.line).indexOf(b);
         const dispatch = state.dispatch[b.id];
         const phase = dispatch
           ? ((dispatch.dir === "ida" ? 0 : n * 60) +
@@ -146,14 +150,21 @@ export async function live(run, data, actor, state) {
                   ),
             ]),
           );
-      } else if (gps?.driver === b.driver && now - gps.time < 30000)
-        loc = locate(line, gps.dir, 0, gps.pos);
+      } else if (tracking) loc = locate(line, gps.dir, 0, gps.pos);
     }
     if (loc.waiting) {
       loc.schedule = { [loc.dir]: { [loc.here]: 0 } };
       delete loc.seconds;
     }
-    b.live = { ...loc, taken, held, free: 18 - taken - held, issue };
+    b.live = {
+      ...loc,
+      simulated,
+      virtual: simulated && !b.linked,
+      taken,
+      held,
+      free: 18 - taken - held,
+      issue,
+    };
     if (issue) {
       delete b.live.pos;
       delete b.live.here;
@@ -209,11 +220,11 @@ export async function operate(run, data, actor, state, p) {
   if (p.action === "simulate") {
     ensure(typeof p.on === "boolean");
     state.start = p.on ? now : 0;
-    state.gps = {};
+
     state.dispatch = {};
   } else if (p.action === "dispatch") {
     ensure(
-      data.sim && b?.linked && available(b) && !issue,
+      m?.simulated && available(b) && !issue,
       "Revisá la unidad y la simulación.",
     );
     if (p.dir === "start") {
@@ -227,7 +238,7 @@ export async function operate(run, data, actor, state, p) {
       state.dispatch[b.id] = { dir: p.dir, start: 0 };
     }
   } else if (p.action === "gps") {
-    ensure(!data.sim, "Desactivá la simulación primero.");
+    delete state.dispatch[b.id];
     if (p.stop) delete state.gps[b.id];
     else {
       ensure(
@@ -250,7 +261,7 @@ export async function operate(run, data, actor, state, p) {
       "Ya tenés un ticket o viaje activo.",
     );
     ensure(
-      m?.free > 0 && !issue && b.linked && available(b),
+      m?.free > 0 && !issue && (b.linked || m.virtual) && available(b),
       "Micro lleno o no disponible.",
     );
     ensure(

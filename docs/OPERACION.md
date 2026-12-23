@@ -4,7 +4,15 @@
 
 Conservá el servidor MySQL y hacé un respaldo. En Render usá la configuración de [RENDER.md](RENDER.md) y el comando de inicio `npm run start:render`. En local ejecutá `npm run db:init` antes de iniciar. Se agrega OPERACION para compartir el reloj, las reservas, la última posición y los incidentes entre sesiones. Las operaciones de escritura se serializan con un bloqueo de fila en MySQL para evitar vender el último cupo dos veces. Este diseño es para un piloto pequeño.
 
-Entrá con una cuenta de administración. En Cuentas vinculá dos usuarios diferentes con las fichas 08-12 y 08-17. Comprobá en Servicio → Micros que ambas unidades estén en servicio. Cada persona debe usar su propio teléfono o perfil de navegador. Las pestañas normales comparten sesión. El mapa solo posiciona unidades con conductor activo.
+Entrá con una cuenta de administración. En Cuentas vinculá dos usuarios diferentes con las fichas 08-12 y 08-17. Comprobá en Servicio → Micros que ambas unidades estén en servicio. Cada persona debe usar su propio teléfono o perfil de navegador. Las pestañas normales comparten sesión. Para ver el mapa en simulación basta con una cuenta administradora y otra de pasajero. Los dos conductores anteriores solo se necesitan para probar la operación de pases.
+
+## Flota virtual y GPS simultáneos
+
+En Servicio → Ajustes activá la simulación. En la cuenta de pasajero abrí Líneas → Mapa → Capas del mapa → Todas las líneas. Los vehículos en servicio sin incidente aparecen sin registrar cuentas de conductor. Con los datos iniciales se ven 17 unidades en siete líneas. El marcador SIM en vino indica una posición de prueba. El marcador GPS en verde indica una lectura reciente de un conductor vinculado. El número final del marcador indica cupos libres.
+
+La posición GPS prevalece sobre la simulada. Si pasan 30 segundos sin una nueva lectura o se detiene el GPS, la unidad vuelve a SIM si sigue activa la simulación. Al apagar la simulación quedan las posiciones GPS recientes. Para operar exclusivamente con datos reales dejá apagada la simulación.
+
+Los micros sin cuenta permiten reservar, subir y finalizar viajes de prueba. Los reportes de conductor y las validaciones de QR requieren una cuenta vinculada. Antes de apagar la simulación, finalizá los viajes virtuales o cancelá las reservas pendientes.
 
 ## Demostración de accidente
 
@@ -21,6 +29,6 @@ Hacé esta prueba por separado. En simulación, elegí el 08-17 vacío en Ajuste
 
 ## Modo conducción y GPS
 
-Desactivá la simulación. Abrí la web por HTTPS desde el celular, entrá como conductor, seleccioná el sentido y pulsá **Compartir mi ubicación**. Permití la geolocalización y mantené abierta la pantalla. El mapa muestra la ubicación enviada a las otras cuentas. Usá **Detener GPS** para terminar. Una lectura con más de 30 segundos deja de mostrarse. La posición más reciente puede seguir guardada en MySQL hasta que se detenga manualmente, se reemplace o se cambie de modo.
+Para probar solo GPS, desactivá la simulación. Abrí la web por HTTPS desde el celular, entrá como conductor, seleccioná el sentido y pulsá **Compartir mi ubicación**. Permití la geolocalización y mantené abierta la pantalla. El mapa muestra la ubicación enviada a las otras cuentas. Usá **Detener GPS** para terminar. Una lectura con más de 30 segundos deja de mostrarse. La posición más reciente puede seguir guardada en MySQL hasta que se detenga manualmente, se reemplace.
 
 El piloto estima la llegada por la distancia sobre el trazado y una velocidad de 20 km/h. Considera llegada a 65 m de la parada. A más de 110 m de la ruta indica desvío. Las instrucciones se calculan a partir de los giros de la polilínea. La voz depende del navegador. La cartografía y el recorrido son académicos. No se incorporan tráfico, señalización vial, recálculo externo, GPS en segundo plano ni validación independiente del teléfono. Usá datos ficticios y probá los controles con el vehículo detenido.

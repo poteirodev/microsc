@@ -91,7 +91,7 @@ export async function travelChanges(db, data, p, device, userId) {
     return [
       [
         `INSERT INTO VIAJE(id_pasajero,dispositivo,sesion_activa,inicio,micro_inicial,origen,destino,micro_actual,subida,bajada,sentido,tipo,importe)
-     VALUES(?,?,?,?,CASE WHEN ${serving} THEN ? END,?,?,?,?,?,?,?,?)`,
+     VALUES(?,?,?,?,CASE WHEN ${bus.driver == null && bus.live?.virtual ? serving.replace("id_conductor=?", "id_conductor IS NULL AND ? IS NULL") : serving} THEN ? END,?,?,?,?,?,?,?,?)`,
         userId,
         device,
         device,
