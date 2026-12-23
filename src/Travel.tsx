@@ -11,7 +11,6 @@ import {
   ScanLine,
   ShieldCheck,
   TriangleAlert,
-  UserRound,
   MapPin,
 } from "lucide-react";
 import {
@@ -289,12 +288,10 @@ function Pass({
   data,
   trip,
   pass,
-  driver,
 }: {
   data: Data;
   trip: Trip;
   pass: Transfer;
-  driver: (id: number) => void;
 }) {
   const left = useSeconds(data.clock, pass.expires);
   const options: Choice[] = replacements(data, trip, pass.stop, pass.reason);
@@ -407,29 +404,12 @@ function Pass({
               El sistema prioriza llegar sin otro cambio, conservar la línea y
               recorrer menos paradas. Confirmá el sentido con el conductor.
             </small>
-            {!expired && (
-              <button
-                className="lightBtn"
-                onClick={() => driver(best.bus.driver!)}
-              >
-                <ScanLine size={18} />
-                Probar como receptor
-              </button>
-            )}
           </>
         ) : (
           <p className="tripWarn">
             Sin reemplazo compatible en servicio. El pase no habilita otras
             rutas. Consultá al conductor o actualizá la lista.
           </p>
-        )}
-        {expired && (
-          <button
-            className="lightBtn"
-            onClick={() => driver(unit(data, trip.bus).driver!)}
-          >
-            Ver conductor de origen
-          </button>
         )}
       </div>
     </div>
@@ -467,13 +447,7 @@ function Log({ data, trip }: { data: Data; trip: Trip }) {
   );
 }
 
-function ActiveTrip({
-  data,
-  trip,
-  save,
-  busy,
-  driver,
-}: Props & { trip: Trip; driver: (id: number) => void }) {
+function ActiveTrip({ data, trip, save, busy }: Props & { trip: Trip }) {
   const pass = pending(trip),
     bus = unit(data, trip.bus),
     line = routeOf(data, bus);
@@ -481,7 +455,7 @@ function ActiveTrip({
   return (
     <>
       {pass ? (
-        <Pass {...{ data, pass, trip, driver }} />
+        <Pass {...{ data, pass, trip }} />
       ) : (
         <div className="tripGrid">
           <div className="tripInfo">
@@ -549,12 +523,6 @@ function ActiveTrip({
               Si ocurre un accidente, el conductor puede autorizar el transbordo
               desde una parada del tramo actual. El pase aparecerá aquí.
             </small>
-            {bus.driver && (
-              <button className="lightBtn" onClick={() => driver(bus.driver!)}>
-                <UserRound size={18} />
-                Probar como conductor
-              </button>
-            )}
           </div>
         </div>
       )}
@@ -595,11 +563,10 @@ export function Travel(
   props: Props & {
     line: Line;
     choice?: StopChoice;
-    driver: (id: number) => void;
     refresh: () => void;
   },
 ) {
-  const { data, line, driver, refresh } = props;
+  const { data, line, refresh } = props;
   const trip = data.trips.find((t) => t.mine && !t.ended),
     history = data.trips.filter((t) => t.mine && t.ended);
   const fleet = data.buses.filter(available),
@@ -626,7 +593,7 @@ export function Travel(
           </button>
         </div>
         {trip ? (
-          <ActiveTrip {...props} trip={trip} driver={driver} />
+          <ActiveTrip {...props} trip={trip} />
         ) : bus ? (
           <div className="tripGrid planning">
             <label className="chooseBus">
@@ -652,7 +619,10 @@ export function Travel(
             />
           </div>
         ) : (
-          <p>Sin micros en servicio con conductor asignado.</p>
+          <p>
+            Todavía no hay micros en servicio con una cuenta de conductor
+            habilitada.
+          </p>
         )}
         {history.length > 0 && (
           <details className="tripHistory">
@@ -673,22 +643,21 @@ export function Travel(
         )}
         <small className="tripFoot">
           <ShieldCheck size={17} />
-          Piloto académico con perfiles y pagos simulados. Las rutas son de
-          ejemplo y no hay seguimiento GPS.
+          Piloto académico con pagos simulados. Las rutas son de ejemplo y no
+          hay seguimiento GPS.
         </small>
       </section>
     </main>
   );
 }
 
-type DriverProps = Props & { bus: Bus; passenger: () => void };
+type DriverProps = Props & { bus: Bus };
 function Authorize({
   data,
   bus,
   trip,
   save,
   busy,
-  passenger,
 }: DriverProps & { trip: Trip }) {
   const line = routeOf(data, bus),
     path: Stop[] = segment(line, trip.direction, trip.boarding, trip.target);
@@ -735,11 +704,6 @@ function Authorize({
               }
             >
               Renovar pase
-            </button>
-          )}
-          {Boolean(trip.mine) && (
-            <button className="lightBtn" onClick={passenger}>
-              Ver mi pase como pasajero
             </button>
           )}
         </>
@@ -907,7 +871,7 @@ function Scanner({
   );
 }
 export function DriverTravel(props: DriverProps) {
-  const { data, bus, save, busy, passenger } = props;
+  const { data, bus, save, busy } = props;
   const [code, type] = useState(""),
     [camera, show] = useState(false),
     [done, success] = useState(false);
@@ -924,13 +888,6 @@ export function DriverTravel(props: DriverProps) {
           <p>
             El pasajero continúa en el micro {bus.code} con el pasaje original.
           </p>
-          {trips.some(
-            (t) => t.mine && t.passes.some((p) => p.receiver === bus.id),
-          ) && (
-            <button className="primary" onClick={passenger}>
-              Volver a mi viaje
-            </button>
-          )}
           <button className="lightBtn" onClick={() => success(false)}>
             Ver transbordos de mi micro
           </button>

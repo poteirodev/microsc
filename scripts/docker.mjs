@@ -10,6 +10,8 @@ try {
       ".env",
       [
         "MICRO_DOCKER=1",
+        "MICROSC_ADMIN_EMAIL=admin@microsc.local",
+        "MICROSC_ADMIN_PASSWORD=" + secret(),
         "MYSQL_HOST=127.0.0.1",
         "MYSQL_PORT=3307",
         "MYSQL_DATABASE=micro_sc",
@@ -31,6 +33,9 @@ try {
   mkdirSync("data", { recursive: true });
   docker("up", "-d", "--wait", "mysql");
   docker("cp", "mysql:/var/lib/mysql/public_key.pem", "data/public_key.pem");
+  console.log(
+    "En el primer inicio local consultá MICROSC_ADMIN_EMAIL y MICROSC_ADMIN_PASSWORD en .env",
+  );
   console.log(
     "MySQL está listo en Docker. Podés ejecutar npm run db:init o importar tu base anterior.",
   );

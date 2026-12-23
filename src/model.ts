@@ -24,6 +24,7 @@ export interface Line {
   fares: Record<string, number>;
 }
 export interface Bus {
+  linked: boolean;
   id: number;
   line: number;
   driver: number | null;
@@ -50,6 +51,9 @@ export interface Report {
   place: string | null;
 }
 export interface Data {
+  me: Identity;
+  accounts: Account[];
+  favorites: number[];
   trips: Trip[];
   clock: number;
   lines: Line[];
@@ -139,3 +143,18 @@ export interface Trip {
   mine: number;
   passes: Transfer[];
 }
+
+export type Role = "usuario" | "conductor" | "admin";
+export type Identity = {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  driverId: number | null;
+};
+export type Account = Identity & { active: number; revision: number };
+export const roleNames: Record<Role, string> = {
+  usuario: "Usuario",
+  conductor: "Conductor",
+  admin: "Administrador",
+};

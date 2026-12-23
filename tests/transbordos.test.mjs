@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { database, checkIntegrity } from "./database.mjs";
-import { handle } from "../server/service.mjs";
+import { handle } from "./pilot-api.mjs";
 import { itinerary, replacements } from "../server/planner.mjs";
 import { travelChanges } from "../server/transfers.mjs";
 

@@ -1,4 +1,4 @@
--- Micro SC | MySQL 8.4 | Ejecutar en la base vacía seleccionada.
+-- Micro SC | MySQL 8.4 | Crea las tablas ausentes en la base seleccionada.
 
 SET NAMES utf8mb4;
 
@@ -205,3 +205,32 @@ CREATE TABLE IF NOT EXISTS `TRANSBORDO` (
   UNIQUE KEY `TRANSBORDO_viaje_pendiente_unique` (`viaje_pendiente`),
   UNIQUE KEY `TRANSBORDO_codigo_unique` (`codigo`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Acceso individual. Las fichas históricas sin CUENTA no permiten iniciar sesión.
+CREATE TABLE IF NOT EXISTS CUENTA (
+  id_usuario BIGINT PRIMARY KEY,
+  rol ENUM('usuario','conductor','admin') NOT NULL,
+  activo TINYINT NOT NULL DEFAULT 1,
+  id_conductor BIGINT UNIQUE,
+  creada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  revision INT NOT NULL DEFAULT 1,
+  CONSTRAINT rol_conductor CHECK ((rol='conductor') = (id_conductor IS NOT NULL)),
+  FOREIGN KEY (id_usuario) REFERENCES USUARIO(id_usuario),
+  FOREIGN KEY (id_conductor) REFERENCES CONDUCTOR(id_usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS SESION (
+  huella BINARY(32) PRIMARY KEY,
+  id_usuario BIGINT NOT NULL,
+  vence BIGINT NOT NULL,
+  INDEX (vence),
+  FOREIGN KEY (id_usuario) REFERENCES CUENTA(id_usuario) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS FAVORITA (
+  id_usuario BIGINT NOT NULL,
+  id_linea BIGINT NOT NULL,
+  PRIMARY KEY (id_usuario,id_linea),
+  FOREIGN KEY (id_usuario) REFERENCES CUENTA(id_usuario) ON DELETE CASCADE,
+  FOREIGN KEY (id_linea) REFERENCES LINEA(id_linea) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,306 @@
+.access {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(360px, 48%) 1fr;
+  background: white;
+}
+.accessCity {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  color: #fff;
+  background: linear-gradient(145deg, #501126, #831c40 53%, #5b112d);
+  margin: 16px;
+  border-radius: 28px;
+  overflow: hidden;
+  padding: clamp(32px, 4vw, 78px);
+  justify-content: space-between;
+}
+.accessCity::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/acceso.svg) center center / 100% auto no-repeat;
+  mask-image: linear-gradient(
+    transparent 1%,
+    #000 23%,
+    #000 79%,
+    transparent 99%
+  );
+  z-index: -1;
+}
+.accessCity .brand {
+  font-size: 2rem;
+  letter-spacing: -1.7px;
+  align-self: flex-start;
+}
+.cityLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: #ffe8eb;
+  font-size: 1.03rem;
+}
+.accessCity a {
+  color: #ffe4ee;
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  text-decoration: none;
+  font-size: 11px;
+}
+.accessContent {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(28px, 6vw, 84px) 30px;
+}
+.accessForm {
+  width: min(100%, 405px);
+}
+.accessForm h1 {
+  font-size: clamp(2rem, 3.1vw, 2.7rem);
+  letter-spacing: -0.055em;
+}
+.accessForm p {
+  margin: 10px 0 28px;
+  font-size: 1rem;
+}
+.accessForm .warning {
+  margin-bottom: 20px;
+}
+.accountForm {
+  gap: 18px;
+}
+.accountForm .primary {
+  min-height: 51px;
+  font-size: 1rem;
+  margin-top: 4px;
+}
+.accountForm input {
+  min-height: 51px;
+  padding: 13px 14px;
+}
+.passField {
+  position: relative;
+}
+.passField input {
+  padding-right: 54px;
+}
+.passField button {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.accessSwitch {
+  margin-top: 24px;
+  line-height: 1.7;
+  text-align: center;
+  font-size: 0.94rem;
+  color: var(--muted);
+}
+.accessSwitch button {
+  font-weight: 700;
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.spinner {
+  animation: wait 1s linear infinite;
+}
+@keyframes wait {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.profile .popup {
+  width: min(290px, calc(100vw - 30px));
+}
+.who {
+  padding: 12px;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.who small {
+  padding: 1px 0;
+}
+.accountHeading,
+.accountTools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.accountHeading button {
+  padding: 9px 12px;
+}
+.accountTools .search {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+}
+.accountTools .select {
+  width: 178px;
+}
+.roleHint {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 13px;
+  background: var(--pale);
+  color: var(--deep);
+  font-size: 0.91rem;
+  line-height: 1.55;
+}
+.roleHint svg {
+  margin-top: 2px;
+}
+.accountRow {
+  display: grid;
+  grid-template-columns: 42px 1fr 135px 95px;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--edge);
+  padding: 18px 0;
+}
+.accountRow:last-child {
+  padding-bottom: 0;
+}
+.avatar {
+  border-radius: 100%;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  color: var(--action);
+  background: var(--pale);
+}
+.identity {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.5;
+}
+.identity b {
+  font-size: 0.76rem;
+  display: inline-block;
+  margin-left: 8px;
+  background: var(--pale);
+  color: var(--action);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.roleData strong {
+  font-size: 0.89rem;
+  font-weight: 600;
+}
+.roleData small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.roleData small::before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.ok {
+  color: #1e7358;
+}
+.blocked {
+  color: #972345;
+}
+@media (max-width: 760px) {
+  .access {
+    display: block;
+  }
+  .accessCity {
+    padding: 22px 25px;
+    margin: 0;
+    border-radius: 0 0 25px 25px;
+    min-height: 126px;
+    gap: 12px;
+  }
+  .accessCity::before {
+    background-size: 340px auto;
+    background-position: right -50px center;
+    mask-image: linear-gradient(90deg, transparent 27%, #000 92%);
+  }
+  .accessCity .brand {
+    font-size: 1.55rem;
+    letter-spacing: -1px;
+    gap: 9px;
+  }
+  .accessCity .brand img {
+    width: 37px;
+    height: 37px;
+  }
+  .cityLine {
+    font-size: 0.83rem;
+  }
+  .accessCity a {
+    font-size: 0.58rem;
+    bottom: 9px;
+    right: 17px;
+  }
+  .accessContent {
+    padding: 30px 24px 30px;
+    align-items: start;
+  }
+  .accessForm p {
+    margin-bottom: 22px;
+    font-size: 0.95rem;
+  }
+  .accountForm {
+    gap: 15px;
+  }
+  .accountForm input {
+    min-height: 47px;
+  }
+  .accessSwitch {
+    margin-top: 20px;
+  }
+  .accountTools {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .accountTools .select,
+  .accountTools .search {
+    width: 100%;
+    flex: auto;
+  }
+  .accountRow {
+    grid-template-columns: 34px 1fr auto;
+    gap: 10px;
+  }
+  .identity {
+    grid-column: 2 / -1;
+  }
+  .roleData {
+    grid-column: 2 / 3;
+  }
+  .avatar {
+    height: 34px;
+  }
+  .accountHeading h1 {
+    font-size: 1.45rem;
+  }
+  .roleHint {
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 350px) {
+  .cityLine {
+    font-size: 0.75rem;
+  }
+}

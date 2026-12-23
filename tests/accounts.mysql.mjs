@@ -1,0 +1,300 @@
+import { test, after, before } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { serve } from "../server/http.mjs";
+import { bootstrap } from "../server/accounts.mjs";
+import { prepare } from "../server/read.mjs";
+import { database, mysqlTest, checkIntegrity } from "./database.mjs";
+
+// Solicitudes a los mismos controladores de Next, con cookies independientes.
+// Se ejecutan solo en un esquema temporal de MySQL.
+let db;
+const password = () => randomBytes(16).toString("hex");
+function person(name) {
+  return {
+    name,
+    email: name.toLowerCase() + "@example.invalid",
+    password: password(),
+  };
+}
+const admin = person("Administración"),
+  user = person("Laura"),
+  other = person("Pedro"),
+  first = person("Ana"),
+  second = person("Diego");
+const settings = {
+  MICROSC_ADMIN_EMAIL: admin.email,
+  MICROSC_ADMIN_PASSWORD: admin.password,
+};
+before(async () => {
+  assert.ok(mysqlTest, "Ejecutá npm run test:mysql");
+  db = await database();
+  await prepare(db.query);
+  assert.equal(await bootstrap(db, settings), true);
+});
+after(async () => await db?.close());
+async function call(who, body = null, status = 200, auth = false, extra = {}) {
+  const request = new Request(
+    "http://localhost/api/" + (auth ? "auth" : "micro"),
+    {
+      method: body ? "POST" : "GET",
+      headers: {
+        "content-type": "application/json",
+        "x-microsc": "1",
+        "x-account": String(who.id),
+        cookie: who.cookie ?? "",
+        ...extra,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    },
+  );
+  const res = await serve(async () => db, request, auth);
+  const data = await res.json();
+  assert.equal(res.status, status, data.error || body?.action || "lectura");
+  const value = res.headers.get("set-cookie");
+  if (value) {
+    assert.match(value, /HttpOnly/);
+    assert.match(value, /SameSite=Lax/);
+    who.cookie = value.split(";")[0];
+  }
+  if (data.me) who.id = data.me.id;
+  assert.doesNotMatch(
+    JSON.stringify(data),
+    /clave_hash|s1\$|microsc_session|huella/,
+  );
+  return data;
+}
+const sign = async (person, action = "login") => {
+  const { name, email, password } = person;
+  await call(person, { action, name, email, password }, 200, true);
+  return call(person);
+};
+async function change(person, props, status = 200) {
+  const row = (await call(admin)).accounts.find((r) => r.id === person.id);
+  return call(
+    admin,
+    {
+      action: "account",
+      id: person.id,
+      revision: row.revision,
+      role: row.role,
+      active: !!row.active,
+      driverId: row.driverId,
+      ...props,
+    },
+    status,
+  );
+}
+
+test("CA-01 | Alta pública sin permisos especiales y acceso protegido", async () => {
+  await call({}, null, 401);
+  await call({}, { action: "login", ...admin }, 403, true, {
+    "x-microsc": "0",
+  });
+  await call({}, { action: "register", ...user, role: "admin" }, 403, true);
+  assert.equal((await sign(admin)).me.role, "admin");
+  assert.equal(await bootstrap(db, {}), false);
+  for (const who of [user, other, first, second]) {
+    const data = await sign(who, "register");
+    assert.equal(data.me.role, "usuario");
+    assert.deepEqual(data.accounts, []);
+    assert.ok(data.drivers.every((d) => !d.email && !d.license));
+  }
+  await call(
+    {},
+    {
+      action: "register",
+      name: user.name,
+      email: user.email.toUpperCase(),
+      password: password(),
+    },
+    409,
+    true,
+  );
+  await call(
+    {},
+    { action: "login", email: user.email, password: password() },
+    401,
+    true,
+  );
+  await call(user, { action: "account", role: "admin", id: user.id }, 403);
+  await call(admin, { action: "board" }, 403);
+  await call(user, { action: "favorite", line: 8, enabled: true }, 409, false, {
+    "x-account": String(other.id),
+  });
+  await call(user, { action: "favorite", line: 8, enabled: true }, 403, false, {
+    "sec-fetch-site": "cross-site",
+  });
+});
+
+test("CA-02 | Favoritas y reportes por cuenta. Revisión con administrador real", async () => {
+  await call(user, { action: "favorite", line: 8, enabled: true });
+  const data = await call(user, {
+    action: "report",
+    line: 8,
+    date: "2025-01-01T12:00",
+    description: "Ejemplo de cobro incorrecto",
+    kind: "Cobro indebido",
+    category: "General",
+    paid: 4,
+  });
+  const id = data.reports[0].id;
+  assert.deepEqual(data.favorites, [8]);
+  const stranger = await call(other);
+  assert.deepEqual(stranger.favorites, []);
+  assert.deepEqual(stranger.reports, []);
+  const review = { action: "review", id, state: "En revisión" };
+  await call(user, review, 403);
+  await call(admin, review);
+  const [[r]] = await db.query([
+    ["SELECT id_pasajero,id_admin FROM REPORTE WHERE id_reporte=?", id],
+  ]);
+  assert.equal(r.id_pasajero, user.id);
+  assert.equal(r.id_admin, admin.id);
+  assert.equal((await call(user)).reports[0].state, "En revisión");
+});
+
+let a, b;
+test("CA-03 | Asignación única de conductor y revocación de accesos anteriores", async () => {
+  const { buses } = await call(admin);
+  a = buses.find((m) => m.code === "08-12");
+  b = buses.find((m) => m.code === "08-17");
+  assert.equal(
+    (await call(user)).buses.find((m) => m.id === a.id).state,
+    "Fuera de servicio",
+  );
+  await change(first, { role: "conductor", driverId: a.driver });
+  await call(first, null, 401);
+  await change(second, { role: "conductor", driverId: a.driver }, 409);
+  await change(second, { role: "conductor", driverId: b.driver });
+  assert.equal((await sign(first)).me.driverId, a.driver);
+  assert.equal((await sign(second)).me.driverId, b.driver);
+  await call(
+    first,
+    { action: "status", id: b.id, driver: b.driver, state: "En servicio" },
+    403,
+  );
+  await call(
+    first,
+    { action: "status", id: a.id, driver: b.driver, state: "En servicio" },
+    403,
+  );
+  await call(first, { action: "status", id: a.id, state: "En servicio" });
+  await call(first, { action: "report" }, 403);
+  await call(user, { action: "authorize" }, 403);
+  assert.deepEqual((await call(first)).reports, []);
+});
+
+test("CA-04 | Accidente en Segundo Anillo. Pase privado y canje único en otro micro", async () => {
+  const data = await call(user, {
+    action: "board",
+    bus: a.id,
+    direction: "ida",
+    origin: 101,
+    destination: 103,
+    category: "General",
+  });
+  const trip = data.trips[0];
+  const target = { trip: trip.id, version: trip.version };
+  assert.deepEqual((await call(other)).trips, []);
+  assert.deepEqual((await call(second)).trips, []);
+  await call(other, { ...target, action: "finish" }, 403);
+  await change(user, { role: "admin" }, 409);
+  const incident = {
+    ...target,
+    action: "authorize",
+    bus: a.id,
+    stop: 102,
+    reason: "Accidente",
+  };
+  await call(second, incident, 403);
+  await call(second, { ...incident, bus: b.id }, 403);
+  const driver = await call(first, incident);
+  assert.equal(driver.trips[0].passes[0].code, null);
+  const ticket = (await call(user)).trips[0].passes[0];
+  assert.equal(ticket.code.length, 10);
+  assert.deepEqual((await call(admin)).trips, []);
+  const redeem = { action: "redeem", code: "MSC1-" + ticket.code, bus: b.id };
+  await call(user, redeem, 403);
+  await call(second, redeem);
+  await call(second, redeem, 400);
+  assert.deepEqual((await call(first)).trips, []);
+  const next = (await call(user)).trips[0];
+  assert.equal(next.bus, b.id);
+  assert.equal(next.amount, trip.amount);
+  await call(user, { action: "finish", trip: next.id, version: next.version });
+});
+
+test("CA-05 | Ascenso, cambio de rol, suspensión y reactivación", async () => {
+  await change(admin, { active: false }, 400);
+  const stale = (await call(admin)).accounts.find((r) => r.id === other.id);
+  await change(other, { role: "admin" });
+  await call(
+    admin,
+    {
+      action: "account",
+      role: "usuario",
+      active: true,
+      id: other.id,
+      revision: stale.revision,
+    },
+    409,
+  );
+  await call(other, null, 401);
+  assert.equal((await sign(other)).me.role, "admin");
+  await call(other, { action: "favorite", line: 8, enabled: true }, 403);
+  await change(other, { role: "usuario" });
+  await call(other, null, 401);
+  await change(other, { role: "admin" });
+  await change(other, { role: "usuario" });
+  assert.equal((await sign(other)).me.role, "usuario");
+  await change(other, { active: false });
+  await call(other, null, 401);
+  await call(
+    {},
+    { action: "login", email: other.email, password: other.password },
+    401,
+    true,
+  );
+  await change(other, { active: true });
+  await sign(other);
+  await change(other, {
+    role: "conductor",
+    driverId: "new",
+    license: "PR-1234",
+  });
+  const conductor = await sign(other);
+  assert.equal(conductor.me.driverId, other.id);
+  await call(other, { action: "status", id: a.id, state: "En servicio" }, 403);
+  await change(other, { role: "usuario" });
+});
+
+test("CA-06 | Cambio de contraseña, persistencia y cierre de sesión", async () => {
+  const secondSession = { ...user, cookie: "" };
+  await sign(secondSession);
+  assert.deepEqual((await call(secondSession)).favorites, [8]);
+  const next = password(),
+    previous = { ...user };
+  await call(
+    user,
+    { action: "password", password: user.password, newPassword: next },
+    200,
+    true,
+  );
+  await call(secondSession, null, 401);
+  await call(previous, null, 401);
+  await call(
+    {},
+    { action: "login", email: user.email, password: user.password },
+    401,
+    true,
+  );
+  await db.reopen();
+  assert.deepEqual((await call(user)).favorites, [8]);
+  const expired = { ...user };
+  await call(user, { action: "logout" }, 200, true);
+  await call(expired, null, 401);
+  user.password = next;
+  await sign(user);
+  await checkIntegrity(db);
+});

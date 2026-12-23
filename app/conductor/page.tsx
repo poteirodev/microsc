@@ -3,7 +3,7 @@ import { useMicro } from "../../src/App";
 import { DriverView } from "../../src/Operations";
 
 export default function Page() {
-  const { data, save, busy, warning, clear, driverId, go } = useMicro();
+  const { data, save, busy, warning, clear } = useMicro();
   return (
     <DriverView
       data={data}
@@ -11,8 +11,6 @@ export default function Page() {
       busy={busy}
       warning={warning}
       clear={clear}
-      initial={driverId}
-      passenger={() => go(6)}
     />
   );
 }

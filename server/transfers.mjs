@@ -68,13 +68,10 @@ function driverOf(data, p) {
 }
 const serving =
   "EXISTS(SELECT 1 FROM MICRO WHERE id_micro=? AND id_conductor=? AND id_linea=? AND estado_servicio='En servicio')";
-export async function travelChanges(db, data, p, device) {
+export async function travelChanges(db, data, p, device, userId) {
   const time = Date.now();
   if (p.action === "board") {
-    requireThat(
-      device,
-      "Abrí la aplicación en un navegador con almacenamiento local.",
-    );
+    requireThat(device, "Volvé a iniciar sesión.");
     requireThat(
       !data.trips.some((t) => t.mine && !t.ended),
       "Ya tenés un viaje activo. Finalizalo antes de iniciar otro.",
@@ -94,7 +91,8 @@ export async function travelChanges(db, data, p, device) {
     return [
       [
         `INSERT INTO VIAJE(id_pasajero,dispositivo,sesion_activa,inicio,micro_inicial,origen,destino,micro_actual,subida,bajada,sentido,tipo,importe)
-     VALUES(1,?,?,?,CASE WHEN ${serving} THEN ? END,?,?,?,?,?,?,?,?)`,
+     VALUES(?,?,?,?,CASE WHEN ${serving} THEN ? END,?,?,?,?,?,?,?,?)`,
+        userId,
         device,
         device,
         time,
@@ -234,7 +232,7 @@ export async function travelChanges(db, data, p, device) {
         bus.id,
       ],
       [
-        "INSERT INTO REPORTE(id_reporte,id_pasajero,id_linea,fecha,descripcion) VALUES(?,1,?,?,?)",
+        "INSERT INTO REPORTE(id_reporte,id_pasajero,id_linea,fecha,descripcion) SELECT ?,id_pasajero,?,?,? FROM VIAJE WHERE id_viaje=?",
         report,
         line.id,
         new Date(time - 14400000).toISOString().slice(0, 16),
@@ -243,6 +241,7 @@ export async function travelChanges(db, data, p, device) {
           " interrumpido por accidente en el micro " +
           bus.code +
           ". Transbordo autorizado por el conductor.",
+        trip.id,
       ],
       ["INSERT INTO INCIDENTE VALUES(?,?,?)", report, "Accidente", stop.name],
     );

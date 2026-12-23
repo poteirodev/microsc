@@ -86,7 +86,7 @@ export async function initSchema(db) {
 
 export async function openMySQL(options = settings()) {
   const pool = mysql.createPool({ ...options, connectionLimit: 4 });
-  const query = async (ops) => {
+  const transaction = async (work) => {
     const connection = await pool.getConnection();
     try {
       // El modo estricto convierte una versión de viaje inválida en un rollback.
@@ -94,19 +94,23 @@ export async function openMySQL(options = settings()) {
         "SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,ONLY_FULL_GROUP_BY', time_zone='+00:00'",
       );
       await connection.beginTransaction();
-      const results = [];
-      for (const [sql, ...args] of ops) {
-        // La carga inicial comparte la lista de filas con la demo D1.
-        // En MySQL los duplicados deben fallar, sin ignorar errores de integridad.
-        const statement = sql.replace(
-          /^INSERT OR IGNORE INTO /,
-          "INSERT INTO ",
-        );
-        const [rows] = await connection.execute(statement, args);
-        results.push(Array.isArray(rows) ? rows : []);
-      }
+      const query = async (ops) => {
+        const results = [];
+        for (const [sql, ...args] of ops) {
+          // La carga inicial comparte la lista de filas con la demo D1.
+          // En MySQL los duplicados deben fallar, sin ignorar errores de integridad.
+          const statement = sql.replace(
+            /^INSERT OR IGNORE INTO /,
+            "INSERT INTO ",
+          );
+          const [rows] = await connection.execute(statement, args);
+          results.push(Array.isArray(rows) ? rows : []);
+        }
+        return results;
+      };
+      const value = await work(query);
       await connection.commit();
-      return results;
+      return value;
     } catch (error) {
       await connection.rollback();
       if (
@@ -126,5 +130,6 @@ export async function openMySQL(options = settings()) {
       connection.release();
     }
   };
-  return { query, close: () => pool.end() };
+  const query = (ops) => transaction((run) => run(ops));
+  return { transaction, query, close: () => pool.end() };
 }

@@ -1,12 +1,5 @@
 import { prices } from "./pilot.mjs";
-import { read, prepare } from "./read.mjs";
-
-import {
-  actions,
-  travelState,
-  travelChanges,
-  InputError,
-} from "./transfers.mjs";
+import { InputError } from "./transfers.mjs";
 function check(test, message = "Revisá los campos obligatorios.") {
   if (!test) throw new InputError(message);
 }
@@ -39,7 +32,7 @@ const newId = () => 100000 + crypto.getRandomValues(new Uint32Array(1))[0];
 const dateBO = () =>
   new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 16);
 const stateNames = ["En servicio", "Fuera de servicio"];
-export function changes(data, p) {
+export function changes(data, p, userId) {
   check(p && typeof p === "object");
   const id = p.id ?? newId();
   const line = p.line == null ? null : row(data.lines, p.line);
@@ -55,8 +48,9 @@ export function changes(data, p) {
       );
       const ticket = newId();
       const parent = [
-        "INSERT INTO REPORTE(id_reporte,id_pasajero,id_linea,fecha,descripcion) VALUES(?,1,?,?,?)",
+        "INSERT INTO REPORTE(id_reporte,id_pasajero,id_linea,fecha,descripcion) VALUES(?,?,?,?,?)",
         ticket,
+        userId,
         line?.id ?? null,
         date,
         str(p.description, 800, 5),
@@ -100,8 +94,9 @@ export function changes(data, p) {
       );
       return [
         [
-          "UPDATE REPORTE SET estado_revision=?,id_admin=2 WHERE id_reporte=? AND estado_revision=?",
+          "UPDATE REPORTE SET estado_revision=?,id_admin=? WHERE id_reporte=? AND estado_revision=?",
           next,
+          userId,
           p.id,
           old.state,
         ],
@@ -278,68 +273,5 @@ export function changes(data, p) {
     }
     default:
       throw new InputError("Acción desconocida.");
-  }
-}
-export async function handle(db, request) {
-  try {
-    if (!["GET", "POST"].includes(request.method))
-      return Response.json({ error: "Método no permitido." }, { status: 405 });
-    await prepare(db);
-    const key = request.headers.get("x-viaje") || "";
-    const device = /^[a-f0-9]{32}$/.test(key) ? key : "";
-    const current = async () => ({
-      ...(await read(db)),
-      trips: await travelState(db, device),
-      clock: Date.now(),
-    });
-    let data = await current();
-    if (request.method === "POST") {
-      check(
-        request.headers.get("content-type")?.split(";")[0] ===
-          "application/json" &&
-          request.headers.get("sec-fetch-site") !== "cross-site",
-        "Solicitud no válida.",
-      );
-      const raw = await request.text();
-      check(raw.length <= 8192, "El envío es demasiado largo.");
-      const payload = JSON.parse(raw);
-      await db(
-        actions.has(payload?.action)
-          ? await travelChanges(db, data, payload, device)
-          : changes(data, payload),
-      );
-      data = await current();
-    }
-    return Response.json(data, { headers: { "Cache-Control": "no-store" } });
-  } catch (e) {
-    if (
-      /VIAJE\.(version|sesion_activa|micro_inicial)|TRANSBORDO\.viaje_pendiente/i.test(
-        e.message,
-      )
-    )
-      return Response.json(
-        {
-          error:
-            "El viaje o el micro cambió. Actualizá los datos y revisá el estado del pase.",
-        },
-        { status: 409 },
-      );
-    const conflict =
-      e.code === "ER_DUP_ENTRY" || /unique constraint/i.test(e.message);
-    const bad = e instanceof InputError || e instanceof SyntaxError;
-    if (!bad && !conflict)
-      console.error("Error de persistencia", e.code || e.message);
-    return Response.json(
-      {
-        error: conflict
-          ? "Ya existe un registro con ese número, placa, correo o licencia."
-          : bad
-            ? e instanceof InputError
-              ? e.message
-              : "Datos inválidos."
-            : "No se pudo consultar la base de datos. Volvé a intentar.",
-      },
-      { status: conflict ? 409 : bad ? 400 : 500 },
-    );
   }
 }

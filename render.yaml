@@ -25,5 +25,7 @@ services:
         sync: false
       - key: MYSQL_SSL
         value: "true"
-      - key: MICROSC_DEMO_PASSWORD
-        generateValue: true
+      - key: MICROSC_ADMIN_EMAIL
+        sync: false
+      - key: MICROSC_ADMIN_PASSWORD
+        sync: false

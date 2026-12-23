@@ -2,6 +2,27 @@
 
 Se ejecutó la suite con Node.js 24.24.0 con MySQL Community Server 8.4.13 y con SQLite en un entorno Linux. Se probaron las funciones de búsqueda y el manejador de solicitudes con bases temporales reales. Los datos son ficticios. La salida de la ejecución se conserva en [ejecucion-mysql.txt](ejecucion-mysql.txt) y [ejecucion.txt](ejecucion.txt) y los casos reproducibles en [micro.test.mjs](../tests/micro.test.mjs), [mapa.test.mjs](../tests/mapa.test.mjs) y [transbordos.test.mjs](../tests/transbordos.test.mjs).
 
+## Cuentas en MySQL
+
+Los seis casos de [accounts.mysql.mjs](../tests/accounts.mysql.mjs) usan los controladores de acceso y de operaciones de la aplicación. Cada persona recibe su propia cookie. Los registros de prueba usan credenciales aleatorias.
+
+| Caso | Resultado verificado |
+| --- | --- |
+| CA-01 | Solicitudes anónimas rechazadas, alta como usuario, correo único y control de permisos en el servidor |
+| CA-02 | Favoritas y reportes privados con identificación de quien revisa |
+| CA-03 | Asignación única de ficha, sesiones previas invalidadas y operaciones restringidas al micro propio |
+| CA-04 | Accidente en Segundo Anillo, código del pasajero y un único canje compatible |
+| CA-05 | Administración de permisos, bloqueo de edición propia, revisiones simultáneas, altas de conductores y suspensión |
+| CA-06 | Cambio de contraseña, cierre de otras sesiones, persistencia y salida |
+
+En una prueba local de actualización se partió del esquema de 17 tablas con un reporte y una línea personalizada. Se ejecutó dos veces la inicialización. Se conservaron ambos registros y se creó un solo administrador. El esquema final tiene 20 tablas y 36 claves foráneas.
+
+La compilación de producción se probó con el comando de arranque de Render en Linux, MySQL 8.4.13 y TLS. En Chromium se simularon pantallas de 1366 × 850, 390 × 844 y 360 × 740. Con cuatro sesiones se verificaron el alta, la vinculación de dos conductores, el viaje del 08-12, el accidente en Segundo Anillo y la recepción del pase por código en el 08-17. Se comprobaron la redirección ante una pantalla sin permiso y el cierre de sesión. La cámara física y el despliegue en la cuenta del grupo quedan pendientes de prueba.
+
+## Regresión del piloto
+
+Los casos CP validan la cartografía y las reglas del servicio. Para reproducir las entradas de la versión anterior se usa un adaptador exclusivo de pruebas con identidades ficticias en `tests/pilot-api.mjs`. Los controladores de Next.js usan `server/http.mjs`. Los casos CA comprueban el acceso efectivo en MySQL.
+
 | Caso | Operación y entrada | Resultado esperado | Resultado observado | Estado |
 | --- | --- | --- | --- | --- |
 | CP-01 | Consultar línea 8 en ambos sentidos | Ocho paradas en orden, horario y tres tarifas | De Mercado Abasto a Centro con seis paradas intermedias. Vuelta inversa. De 06:00 a 22:30. Bs 2,50, 1,50 y 3,00 | Aprobada |
@@ -34,35 +55,3 @@ Se ejecutó la suite con Node.js 24.24.0 con MySQL Community Server 8.4.13 y con
 | CP-28 | Agregar una parada a la línea 96 | Conservar el orden y validar límites | Se guardaron 21 paradas y se rechazaron 33 o duplicadas | Aprobada |
 | CP-29 | Actualizar dos veces una base con una línea editada | Preservar recorrido y reporte | El catálogo quedó en 62 y se mantuvieron ambos registros | Aprobada |
 | CP-30 | Buscar Hospital Obrero, educación y Barrio Cooper | Coincidencias por nombre y categoría | Se encontraron las líneas esperadas | Aprobada |
-
-## Verificación de paradas y MySQL
-
-La versión con paradas se revisó en escritorio y a 360 × 640, 390 × 844 y 430 × 900 en Chromium. Se probó la subida en Calle Pari en sentido vuelta, la búsqueda de un hospital y la bajada en Hospital Obrero de la Villa. Las vistas usaron la API de demostración con D1.
-
-En Linux, la app con Node y MySQL 8.4.13 pasó los 30 casos. Se inició un viaje por HTTP entre las paradas 201 y 205 y se corroboraron los campos de VIAJE mediante otra conexión SQL. Se importó una copia del piloto SQLite anterior. En una base separada se ejecutaron los tres archivos SQL. Las consultas devolvieron siete líneas, ocho paradas en la ida de la 8 y quince puntos compartidos en la red. Las pruebas se realizaron con el servidor de MySQL instalado directamente. Quedan pendientes la ejecución de Docker Desktop, Workbench y el iniciador de Windows en un equipo físico.
-
-## Pruebas manuales complementarias de las versiones previas
-
-En la vista previa con base de datos D1 se revisó la interfaz de escritorio y se simularon pantallas de 360 × 640, 390 × 844 y 430 × 900 píxeles en Chromium. Se comprobó el cambio a vuelta, las tarifas, la búsqueda por 35, el envío de un cobro, su paso a revisión y el cambio de estado del 08-12. Se ajustaron los controles de zoom que cubrían una etiqueta en el ancho más pequeño y se volvió a revisar el mapa.
-
-En la versión con cartografía de OpenStreetMap se probaron la vista de ciudad, las siete líneas juntas, el centrado, el zoom y el cambio de sentido de la línea 8. En las tres vistas de celular se abrieron las líneas 8, 21 y 34. Se comprobó la selección de la parada Segundo Anillo y el cambio de sentido de la línea 21. Las verificaciones de geometría confirman la coherencia interna de los datos de prueba. Falta contrastarlos con recorridos y paradas oficiales.
-
-En la vista previa con D1, se registró un viaje en el micro 08-12 al Plan 3000 y se validó el cambio a la línea 21 por fin de ruta en el Centro. Luego se probó un accidente en Segundo Anillo con recepción en el 08-17. Se usó el código manual en escritorio y en vistas móviles simuladas. Tras recargar, la aplicación conservó el nuevo micro. Se comprobó además que jsQR decodifica tres imágenes generadas con qrcode.react. Falta verificar el escaneo con una cámara física.
-
-Para repetir los casos con el equipo, abrir una copia de prueba y ejecutar npm test. Conservar la nueva salida de consola con su fecha, identificar al responsable de las pruebas y adjuntar capturas propias del navegador para la defensa. No reemplazar las evidencias si la versión probada cambia. Se recomienda registrar también fallos y correcciones.
-
-## Límites
-
-Los casos automatizados no simulan el navegador ni la red. La prueba de distintos tamaños en Chromium no acredita ejecución en teléfonos físicos ni en Safari. Quedan pendientes las pruebas con usuarios finales, accesibilidad con lector de pantalla, carga concurrente y permisos independientes de producción. Esta evidencia técnica sirve de insumo para el capítulo IMRyD del informe de la materia.
-
-## Migración a Next.js 16 y preparación para Render
-
-Se compiló la aplicación con Next.js 16.5.3 y Node.js 24.24.0 en Linux sin credenciales de base de datos durante la compilación. Se verificaron los tipos y se ejecutaron los 30 casos en SQLite temporal y MySQL Community Server 8.4.13.
-
-Se ejecutó el comando de inicio de Render en un entorno local con PORT=3197, la contraseña de prueba del grupo y una base nueva. Se verificó la conexión TLS con certificado de prueba y CA de confianza. Las siete páginas respondieron, la API devolvió siete líneas, 62 paradas y 24 micros y se validó que cada parada tuviera coordenadas. Las consultas sin credenciales a la portada, administración y la API devolvieron 401. La ruta pública de estado devolvió 200.
-
-Se inició un viaje de Barrio Cooper a Calle Pari con la API de Next.js y se verificaron los campos 201 y 205 de VIAJE mediante otra conexión SQL. Se reinició el proceso web con la misma base, se volvió a leer el viaje activo y se finalizó. La segunda inicialización conservó el catálogo.
-
-La demostración privada con D1 se revisó en Chromium en escritorio y en vistas simuladas de 390 × 844, 360 × 640 y 430 × 900. En escritorio, el paso del mapa a /mi-viaje mantuvo la selección de Barrio Cooper. En celular se revisaron el mapa, la navegación inferior, Tarifas y Mi viaje. La API MySQL se probó por separado con Next.js.
-
-Los dos archivos de configuración se validaron contra el esquema JSON de Render. Falta ejecutar el despliegue real con la cuenta del equipo y con la base elegida. La configuración opcional de MySQL privado en Render se comprobó a nivel de estructura, sin contratar el servicio.

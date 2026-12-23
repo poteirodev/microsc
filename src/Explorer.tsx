@@ -22,6 +22,7 @@ import {
   match,
   stopMatch,
   type StopChoice,
+  type Save,
   money,
   color,
   types,
@@ -35,11 +36,13 @@ export function Explorer({
   line,
   select,
   open,
+  save,
 }: {
   data: Data;
   line: Line;
   select: (id: number) => void;
   open: (n: number, choice?: StopChoice) => void;
+  save: Save;
 }) {
   const [query, setQuery] = useState(""),
     [onlySaved, toggle] = useState(false),
@@ -47,16 +50,7 @@ export function Explorer({
   const [mobileMap, setMap] = useState(false),
     [details, detail] = useState(false),
     [focus, focusStop] = useState<Stop | null>(null);
-  const [saved, setSaved] = useState<number[]>(() => {
-    try {
-      const ids = JSON.parse(
-        localStorage.getItem("micro-sc-favoritas") || "[]",
-      );
-      return Array.isArray(ids) ? ids : [];
-    } catch {
-      return [];
-    }
-  });
+  const saved = data.favorites;
   const [about, setAbout] = useState(false);
   const results = data.lines.filter(
     (l) => match(l, query) && (!onlySaved || saved.includes(l.id)),
@@ -68,13 +62,11 @@ export function Explorer({
     setMap(true);
   };
   function heart(id: number) {
-    const next = saved.includes(id)
-      ? saved.filter((n) => n !== id)
-      : [...saved, id];
-    setSaved(next);
-    try {
-      localStorage.setItem("micro-sc-favoritas", JSON.stringify(next));
-    } catch {}
+    const enabled = !saved.includes(id);
+    save(
+      { action: "favorite", line: id, enabled },
+      enabled ? "Línea guardada" : "Línea eliminada de favoritas",
+    );
   }
   const path = reverse ? chosen.vuelta : chosen.ida;
   const count = data.buses.filter(
@@ -360,9 +352,7 @@ export function Explorer({
               seguimiento GPS.
             </p>
             <p>
-              Las favoritas se guardan en este dispositivo. Los perfiles
-              permiten probar los flujos de pasajero, conductor y administrador
-              en una misma base de demostración.
+              Tus favoritas, reportes y viajes quedan vinculados a tu cuenta.
             </p>
           </div>
         </Modal>

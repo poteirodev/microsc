@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { database, checkIntegrity } from "./database.mjs";
-import { handle } from "../server/service.mjs";
+import { handle } from "./pilot-api.mjs";
 import { match } from "../src/model.ts";
 
 async function call(db, values, status = 200) {

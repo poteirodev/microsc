@@ -16,13 +16,22 @@ import {
   MessageSquareWarning,
   UserRound,
   ChevronDown,
-  Check,
   ShieldCheck,
   RefreshCcw,
   Info,
+  LogOut,
+  Users,
+  Settings2,
+  KeyRound,
 } from "lucide-react";
-import type { Data, Line, Save, StopChoice } from "./model";
-
+import {
+  roleNames,
+  type Data,
+  type Line,
+  type Save,
+  type StopChoice,
+} from "./model";
+import Access, { auth, PasswordPanel } from "./Access";
 const paths = [
   "/",
   "/tarifas",
@@ -31,7 +40,29 @@ const paths = [
   "/conductor",
   "/administracion",
   "/mi-viaje",
+  "/cuentas",
 ];
+const labels = [
+  "Líneas",
+  "Tarifas",
+  "Micros",
+  "Reportes",
+  "Mi micro",
+  "Servicio",
+  "Mi viaje",
+  "Cuentas",
+];
+const icons = [
+  Route,
+  Ticket,
+  BusFront,
+  MessageSquareWarning,
+  BusFront,
+  Settings2,
+  ArrowLeftRight,
+  Users,
+];
+const pages = { usuario: [0, 1, 2, 3, 6], conductor: [4], admin: [7, 5] };
 type State = {
   data: Data;
   line: Line;
@@ -42,8 +73,6 @@ type State = {
   warning: string;
   clear: () => void;
   refresh: () => Promise<void>;
-  driverId?: number;
-  driver: (id: number) => void;
   choice?: StopChoice;
   seq: number;
 };
@@ -53,63 +82,79 @@ export function useMicro() {
   if (!context) throw new Error("Falta el contexto de Micro SC");
   return context;
 }
-const roles = ["Pasajero", "Conductor", "Administrador"],
-  icons = [UserRound, BusFront, ShieldCheck];
-let device = "";
-function travelHeaders() {
-  if (!device) {
-    try {
-      device = localStorage.getItem("microsc.sesion") || "";
-    } catch {}
-    if (!/^[a-f0-9]{32}$/.test(device)) {
-      device = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
-        n.toString(16).padStart(2, "0"),
-      ).join("");
-      try {
-        localStorage.setItem("microsc.sesion", device);
-      } catch {}
-    }
-  }
-  return { "x-viaje": device };
-}
-const links = ["Líneas", "Tarifas", "Micros", "Reportes", "Mi viaje"],
-  navIcons = [Route, Ticket, BusFront, MessageSquareWarning, ArrowLeftRight];
 export default function App({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const view = paths.indexOf(pathname.replace(/\/$/, "") || "/");
+  const view = paths.indexOf(usePathname().replace(/\/$/, "") || "/");
   const [data, load] = useState<Data | null>(null),
     [error, setError] = useState(""),
     [selected, select] = useState(8);
-  const [driverId, setDriver] = useState<number>();
   const [menu, toggle] = useState(false),
-    [busy, lock] = useState(false);
+    [busy, lock] = useState(false),
+    [password, setPassword] = useState(false);
   const [notice, notify] = useState(""),
-    [warning, alert] = useState("");
+    [warning, alert] = useState(""),
+    [login, setLogin] = useState(false);
+  const [seq, reset] = useState(0),
+    [choice, choose] = useState<StopChoice>();
   const panel = useRef<HTMLDivElement>(null),
     order = useRef(0),
     sending = useRef(false);
+  const allowed = data ? pages[data.me.role] : [];
+  const role = data?.me.role;
+  const sessionId = useRef<number | null>(null);
+  const Role =
+    role === "admin"
+      ? ShieldCheck
+      : role === "conductor"
+        ? BusFront
+        : UserRound;
+  function clearUser(reason = "") {
+    ++order.current;
+    sessionId.current = null;
+    load(null);
+    toggle(false);
+    setPassword(false);
+    choose(undefined);
+    select(8);
+    setLogin(true);
+    alert("");
+    notify("");
+    setError(reason);
+  }
+  function applyData(next: Data) {
+    if (sessionId.current !== null && next.me.id !== sessionId.current) {
+      window.location.replace("/");
+      return;
+    }
+    sessionId.current = next.me.id;
+    load(next);
+    setLogin(false);
+    setError("");
+  }
   async function refresh() {
     if (sending.current) return;
     const turn = ++order.current;
     try {
-      const res = await fetch("/api/micro", {
-        cache: "no-store",
-        headers: travelHeaders(),
-      });
-      const body = (await res.json()) as Data & { error: string };
-      if (!res.ok) throw new Error(body.error);
-      if (turn === order.current) {
-        load(body);
-        setError("");
+      const res = await fetch("/api/micro", { cache: "no-store" });
+      const body = await res.json();
+      if (turn !== order.current) return;
+      if (res.status === 401) {
+        clearUser(
+          sessionId.current
+            ? "Tu sesión terminó o cambiaron tus permisos. Volvé a ingresar."
+            : "",
+        );
+        return;
       }
+      if (!res.ok) throw new Error(body.error);
+      applyData(body);
     } catch {
       if (turn === order.current)
-        setError("No se pudo cargar la información del servicio.");
+        setError("No se pudo cargar el servicio. Revisá tu conexión.");
     }
   }
   const save: Save = async (payload, message) => {
-    if (sending.current) return false;
+    if (sending.current || !data) return false;
     sending.current = true;
     order.current++;
     lock(true);
@@ -117,17 +162,24 @@ export default function App({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/micro", {
         method: "POST",
-        headers: { ...travelHeaders(), "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-MicroSC": "1",
+          "X-Account": String(data.me.id),
+        },
         body: JSON.stringify(payload),
       });
-      const body = (await res.json()) as Data & { error: string };
+      const body = await res.json();
+      if (res.status === 401) {
+        clearUser("Tu sesión terminó. Volvé a ingresar.");
+        return false;
+      }
       if (!res.ok) {
         alert(body.error);
         return false;
       }
-      load(body);
+      applyData(body);
       notify(message);
-      setError("");
       return true;
     } catch {
       alert(
@@ -142,7 +194,8 @@ export default function App({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refresh();
     const update = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible" && sessionId.current)
+        refresh();
     };
     const click = (e: PointerEvent) => {
       if (!panel.current?.contains(e.target as Node)) toggle(false);
@@ -150,26 +203,31 @@ export default function App({ children }: { children: React.ReactNode }) {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") toggle(false);
     };
+    const changed = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
     document.addEventListener("pointerdown", click);
     document.addEventListener("keydown", key);
-    document.addEventListener("visibilitychange", update);
-    const timer = setInterval(update, view === 6 || view === 4 ? 6000 : 18000);
+    document.addEventListener("visibilitychange", changed);
+    window.addEventListener("pageshow", changed);
+    const timer = setInterval(update, view === 6 || view === 4 ? 6000 : 15000);
     return () => {
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", update);
       document.removeEventListener("pointerdown", click);
       document.removeEventListener("keydown", key);
+      document.removeEventListener("visibilitychange", changed);
+      window.removeEventListener("pageshow", changed);
     };
   }, [view]);
+  useEffect(() => {
+    if (role && view >= 0 && !pages[role].includes(view))
+      router.replace(paths[pages[role][0]]);
+  }, [role, view, router]);
   useEffect(() => {
     const t = setTimeout(() => notify(""), 3200);
     return () => clearTimeout(t);
   }, [notice]);
-  const [seq, reset] = useState(0);
-  const role = view === 4 ? 1 : view === 5 ? 2 : 0,
-    Role = icons[role];
-  const [choice, choose] = useState<StopChoice>();
-  function prepareNavigation(n: number, selection?: StopChoice) {
+  function prepare(n: number, selection?: StopChoice) {
     choose(selection);
     if (n === view) refresh();
     notify("");
@@ -179,69 +237,42 @@ export default function App({ children }: { children: React.ReactNode }) {
     document.querySelector(".page")?.scrollTo(0, 0);
   }
   function go(n: number, selection?: StopChoice) {
-    prepareNavigation(n, selection);
+    if (!allowed.includes(n)) return;
+    prepare(n, selection);
     if (n !== view) router.push(paths[n]);
   }
+  async function logout() {
+    if (sending.current) return;
+    sending.current = true;
+    lock(true);
+    order.current++;
+    try {
+      await auth({ action: "logout" });
+      clearUser();
+      router.replace("/");
+    } catch {
+      alert("No se pudo cerrar la sesión. Volvé a intentar.");
+    } finally {
+      lock(false);
+      sending.current = false;
+    }
+  }
   const line = data?.lines.find((l) => l.id === selected) || data?.lines[0];
-  return (
-    <div className="shell">
-      <header className="topbar">
-        <button className="brand" onClick={() => go(0)}>
-          <img alt="" src="/favicon.svg?v=vino" width="41" height="41" />
-          <span>
-            Micro <em>SC</em>
-          </span>
-        </button>
-        <nav aria-label="Navegación principal">
-          {links.map((name, index) => {
-            const Icon = navIcons[index];
-            const screen = index === 4 ? 6 : index;
-            return (
-              <Link
-                key={index}
-                href={paths[screen]}
-                onClick={() => prepareNavigation(screen)}
-                aria-current={view === screen ? "page" : undefined}
-              >
-                <Icon size={20} />
-                <span>{name}</span>
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="profile" ref={panel}>
-          <button
-            className="profileBtn"
-            onClick={() => toggle(!menu)}
-            aria-expanded={menu}
-            aria-label={"Cambiar perfil · " + roles[role]}
-          >
-            <span>
-              <Role size={20} />
-            </span>
-            {roles[role]}
-            <ChevronDown size={17} />
-          </button>
-          {menu && (
-            <div className="popup">
-              <small>Perfiles de demostración</small>
-              {roles.map((name, i) => {
-                const Icon = icons[i];
-                return (
-                  <button key={i} onClick={() => go([0, 4, 5][i])}>
-                    <Icon size={18} />
-                    {name}
-                    {role === i && <Check size={17} />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </header>
-      {view < 0 ? (
-        children
-      ) : !data || !line ? (
+  if (view < 0) return children;
+  if (login)
+    return (
+      <Access
+        done={() => {
+          setLogin(false);
+          setError("");
+          refresh();
+        }}
+        reason={error}
+      />
+    );
+  if (!data || !line || !allowed.includes(view))
+    return (
+      <div className="shell">
         <div className="loading">
           {error ? (
             <>
@@ -254,48 +285,114 @@ export default function App({ children }: { children: React.ReactNode }) {
             </>
           ) : (
             <>
-              <img src="/favicon.svg?v=vino" alt="" width="50" />
-              Cargando líneas…
+              <img src="/favicon.svg" alt="" width="50" />
+              Cargando Micro SC…
             </>
           )}
         </div>
-      ) : (
-        <Context.Provider
-          value={{
-            data,
-            line,
-            select,
-            go,
-            save,
-            busy,
-            warning,
-            refresh,
-            driverId,
-            choice,
-            seq,
-            clear: () => alert(""),
-            driver: (id: number) => {
-              setDriver(id);
-              go(4);
-            },
+      </div>
+    );
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <button className="brand" onClick={() => go(allowed[0])}>
+          <img alt="" src="/favicon.svg" width="41" height="41" />
+          <span>
+            Micro <em>SC</em>
+          </span>
+        </button>
+        <nav aria-label="Navegación principal">
+          {allowed.map((n) => {
+            const Icon = icons[n];
+            return (
+              <Link
+                key={n}
+                href={paths[n]}
+                onClick={() => prepare(n)}
+                aria-current={view === n ? "page" : undefined}
+              >
+                <Icon size={20} />
+                <span>{labels[n]}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="profile" ref={panel}>
+          <button
+            className="profileBtn"
+            onClick={() => toggle(!menu)}
+            aria-expanded={menu}
+            aria-label={"Mi cuenta · " + data.me.name}
+          >
+            <span>
+              <Role size={20} />
+            </span>
+            {roleNames[data.me.role]}
+            <ChevronDown size={17} />
+          </button>
+          {menu && (
+            <div className="popup">
+              <div className="who">
+                <strong>{data.me.name}</strong>
+                <small>{data.me.email}</small>
+              </div>
+              <button
+                onClick={() => {
+                  toggle(false);
+                  setPassword(true);
+                }}
+              >
+                <KeyRound size={17} />
+                Cambiar contraseña
+              </button>
+              <button disabled={busy} onClick={logout}>
+                <LogOut size={17} />
+                Cerrar sesión
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+      <Context.Provider
+        key={data.me.id}
+        value={{
+          data,
+          line,
+          select,
+          go,
+          save,
+          busy,
+          warning,
+          refresh,
+          choice,
+          seq,
+          clear: () => alert(""),
+        }}
+      >
+        {children}
+      </Context.Provider>
+      {password && (
+        <PasswordPanel
+          close={() => setPassword(false)}
+          done={() => {
+            setPassword(false);
+            notify("Contraseña actualizada");
+            refresh();
           }}
-        >
-          {children}
-        </Context.Provider>
+        />
       )}
       {notice && (
         <div className="toast" role="status">
-          <Check size={18} />
           {notice}
         </div>
       )}
-      {(warning || (error && data)) && (
+      {(warning || error) && (
         <div className="toast error" role="alert">
           {warning || error}
           <button
             onClick={() => {
               alert("");
-              if (error) refresh();
+              if (!warning) refresh();
             }}
           >
             {warning ? "Aceptar" : "Reintentar"}

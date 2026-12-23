@@ -31,6 +31,7 @@ export async function database(path) {
     await initSchema(instance);
     return {
       query: (ops) => instance.query(ops),
+      transaction: (work) => instance.transaction(work),
       close,
       async reopen() {
         await instance.close();
@@ -49,7 +50,7 @@ export async function checkIntegrity(db) {
         "SELECT @@foreign_key_checks enabled,(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) total,(SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE()) fks",
       ],
     ]);
-    if (+row.enabled !== 1 || row.total !== 17 || row.fks !== 31)
+    if (+row.enabled !== 1 || row.total !== 20 || row.fks !== 36)
       throw Error("Revisar esquema MySQL " + JSON.stringify(row));
   } else {
     const [issues, [count]] = await db.query([

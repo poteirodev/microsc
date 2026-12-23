@@ -37,20 +37,10 @@ const actions = ["línea", "micro", "conductor"];
 const code = (data: Data, id: number) =>
   data.lines.find((l) => l.id === id)?.num;
 
-export function DriverView({
-  data,
-  save,
-  busy,
-  initial,
-  passenger,
-  clear,
-}: Props & { initial?: number; passenger: () => void }) {
-  const [id, set] = useState(
-    initial ||
-      data.drivers.find((d) => data.buses.some((b) => b.driver === d.id))?.id ||
-      0,
-  );
-  const bus = data.buses.find((b) => b.driver === id);
+export function DriverView({ data, save, busy }: Props) {
+  const id = data.me.driverId;
+  const bus = id ? data.buses.find((b) => b.driver === id) : null;
+  const profile = data.drivers.find((d) => d.id === id);
   return (
     <main className="page">
       <section className="panel stack">
@@ -61,24 +51,10 @@ export function DriverView({
             unidad.
           </p>
         </div>
-        <label>
-          Conductor de demostración
-          <Select
-            value={id}
-            onChange={(e) => {
-              clear();
-              set(+e.target.value);
-            }}
-          >
-            {data.drivers.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ·{" "}
-                {data.buses.find((b) => b.driver === d.id)?.code ||
-                  "Sin unidad"}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <div className="roleHint">
+          <UserRound size={18} />
+          <span>Ficha de conductor · {profile?.name || data.me.name}</span>
+        </div>
         {!bus ? (
           <Empty>
             <Info />
@@ -95,10 +71,7 @@ export function DriverView({
                 </p>
               </div>
             </div>
-            <DriverTravel
-              key={bus.id}
-              {...{ bus, data, save, busy, passenger }}
-            />
+            <DriverTravel key={bus.id} {...{ bus, data, save, busy }} />
             <div className="stack serviceOptions">
               <h3>Estado de la unidad</h3>
               {[active, inactive].map((state) => (
@@ -154,7 +127,10 @@ export function Admin(props: Props) {
       <section className="panel admin stack">
         <div>
           <h1>Administrar el servicio</h1>
-          <p>Gestión de los datos del piloto.</p>
+          <p>
+            Líneas, tarifas, unidades y reportes. Los permisos se asignan en
+            Cuentas.
+          </p>
         </div>
         <div className="segmented adminNav">
           {fields.map((f, i) => (
@@ -220,6 +196,7 @@ export function Admin(props: Props) {
                           Línea {code(data, r.line)} · {r.plate} ·{" "}
                           {data.drivers.find((d) => d.id === r.driver)?.name ||
                             "Sin conductor"}
+                          {r.driver && !r.linked ? " · Sin cuenta activa" : ""}
                         </small>
                       </div>
                     </>
@@ -522,6 +499,7 @@ function Editor({
               required
               maxLength={100}
               name="name"
+              readOnly={data.accounts.some((a) => a.id === driver?.id)}
               defaultValue={driver?.name}
             />
           </label>
@@ -532,6 +510,7 @@ function Editor({
               required
               maxLength={150}
               name="email"
+              readOnly={data.accounts.some((a) => a.id === driver?.id)}
               defaultValue={driver?.email}
             />
           </label>
@@ -544,7 +523,10 @@ function Editor({
               defaultValue={driver?.license}
             />
           </label>
-          <small>Usá datos ficticios en esta demostración.</small>
+          <small>
+            Esta ficha no da acceso a la aplicación. Vinculala a una persona
+            registrada desde Cuentas.
+          </small>
         </>
       )}
       {warning && (

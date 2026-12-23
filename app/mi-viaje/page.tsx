@@ -3,7 +3,7 @@ import { useMicro } from "../../src/App";
 import { Travel } from "../../src/Travel";
 
 export default function Page() {
-  const { data, line, save, busy, choice, refresh, driver } = useMicro();
+  const { data, line, save, busy, choice, refresh } = useMicro();
   return (
     <Travel
       data={data}
@@ -12,7 +12,6 @@ export default function Page() {
       busy={busy}
       choice={choice}
       refresh={refresh}
-      driver={driver}
     />
   );
 }

@@ -52,7 +52,7 @@ export async function prepare(db) {
   }
   await db(commands);
 }
-export async function read(db) {
+export async function read(db, passenger = 1) {
   const [lines, stops, visits, fares, buses, drivers, reports] = await db([
     [
       `SELECT l.id_linea id,l.numero num,l.nombre name,h.hora_inicio start,h.hora_fin end,h.dias_servicio days
@@ -77,7 +77,8 @@ export async function read(db) {
       `SELECT r.id_reporte id,r.id_linea line,r.fecha date,r.descripcion description,r.estado_revision state,
      d.monto_cobrado paid,d.monto_oficial amount,i.tipo_incidente kind,i.ubicacion place
      FROM REPORTE r LEFT JOIN DENUNCIA_COBRO d USING(id_reporte) LEFT JOIN INCIDENTE i USING(id_reporte)
-     WHERE r.id_pasajero=1 ORDER BY r.fecha DESC,r.id_reporte DESC`,
+     ${passenger === null ? "" : "WHERE r.id_pasajero=?"} ORDER BY r.fecha DESC,r.id_reporte DESC`,
+      ...(passenger === null ? [] : [passenger]),
     ],
   ]);
   for (const s of stops) s.kind = stopKind(s.id);
