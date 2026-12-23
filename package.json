@@ -1,0 +1,42 @@
+{
+  "name": "micro-sc-next",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "next start -H 127.0.0.1",
+    "build": "next build",
+    "dev": "next dev -H 127.0.0.1",
+    "test": "node --test tests/*.test.mjs",
+    "db:init": "node scripts/init-mysql.mjs",
+    "db:import": "node scripts/import-sqlite.mjs",
+    "db:docker": "node scripts/docker.mjs",
+    "test:mysql": "node scripts/test-mysql.mjs",
+    "db:generate:sqlite": "drizzle-kit generate",
+    "db:seed:sql": "node scripts/generate-seed.mjs",
+    "start:lan": "node scripts/lan.mjs",
+    "typecheck": "next typegen && tsc --noEmit",
+    "start:render": "npm run db:init && next start -H 0.0.0.0",
+    "test:http": "node scripts/test-next.mjs"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "lucide-react": "1.31.0",
+    "mysql2": "3.27.0",
+    "qrcode.react": "4.2.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "next": "16.5.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "drizzle-kit": "0.31.10",
+    "drizzle-orm": "0.45.2",
+    "typescript": "5.9.3"
+  }
+}
