@@ -1,0 +1,62 @@
+CREATE TABLE `TRANSBORDO` (
+	`id_transbordo` integer PRIMARY KEY NOT NULL,
+	`id_viaje` integer NOT NULL,
+	`viaje_pendiente` integer,
+	`motivo` text NOT NULL,
+	`id_parada` integer NOT NULL,
+	`micro_origen` integer NOT NULL,
+	`autorizado_por` integer NOT NULL,
+	`id_reporte` integer,
+	`codigo` text NOT NULL,
+	`emitido` integer NOT NULL,
+	`vence` integer NOT NULL,
+	`micro_receptor` integer,
+	`validado_por` integer,
+	`validado` integer,
+	`cancelado` integer,
+	FOREIGN KEY (`id_viaje`) REFERENCES `VIAJE`(`id_viaje`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`viaje_pendiente`) REFERENCES `VIAJE`(`id_viaje`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`id_parada`) REFERENCES `PARADA`(`id_parada`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`micro_origen`) REFERENCES `MICRO`(`id_micro`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`autorizado_por`) REFERENCES `CONDUCTOR`(`id_usuario`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`id_reporte`) REFERENCES `INCIDENTE`(`id_reporte`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`micro_receptor`) REFERENCES `MICRO`(`id_micro`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`validado_por`) REFERENCES `CONDUCTOR`(`id_usuario`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "motivo_valido" CHECK("TRANSBORDO"."motivo" in ('Accidente','Fin de ruta')),
+	CONSTRAINT "orden_fechas" CHECK("TRANSBORDO"."vence" > "TRANSBORDO"."emitido"),
+	CONSTRAINT "pendiente_coherente" CHECK(("TRANSBORDO"."viaje_pendiente" is not null and "TRANSBORDO"."viaje_pendiente"="TRANSBORDO"."id_viaje" and "TRANSBORDO"."validado" is null and "TRANSBORDO"."cancelado" is null) or ("TRANSBORDO"."viaje_pendiente" is null and (("TRANSBORDO"."validado" is null) != ("TRANSBORDO"."cancelado" is null)))),
+	CONSTRAINT "receptor_coherente" CHECK(("TRANSBORDO"."validado" is null and "TRANSBORDO"."micro_receptor" is null and "TRANSBORDO"."validado_por" is null) or ("TRANSBORDO"."validado" is not null and "TRANSBORDO"."micro_receptor" is not null and "TRANSBORDO"."micro_receptor" != "TRANSBORDO"."micro_origen" and "TRANSBORDO"."validado_por" is not null))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `TRANSBORDO_viaje_pendiente_unique` ON `TRANSBORDO` (`viaje_pendiente`);--> statement-breakpoint
+CREATE UNIQUE INDEX `TRANSBORDO_codigo_unique` ON `TRANSBORDO` (`codigo`);--> statement-breakpoint
+CREATE TABLE `VIAJE` (
+	`id_viaje` integer PRIMARY KEY NOT NULL,
+	`id_pasajero` integer NOT NULL,
+	`dispositivo` text NOT NULL,
+	`sesion_activa` text,
+	`inicio` integer NOT NULL,
+	`fin` integer,
+	`micro_inicial` integer NOT NULL,
+	`origen` integer NOT NULL,
+	`destino` integer NOT NULL,
+	`micro_actual` integer NOT NULL,
+	`subida` integer NOT NULL,
+	`bajada` integer NOT NULL,
+	`sentido` text NOT NULL,
+	`tipo` text NOT NULL,
+	`importe` real NOT NULL,
+	`version` integer DEFAULT 1 NOT NULL,
+	FOREIGN KEY (`id_pasajero`) REFERENCES `PASAJERO`(`id_usuario`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`micro_inicial`) REFERENCES `MICRO`(`id_micro`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`origen`) REFERENCES `PARADA`(`id_parada`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`destino`) REFERENCES `PARADA`(`id_parada`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`micro_actual`) REFERENCES `MICRO`(`id_micro`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`subida`) REFERENCES `PARADA`(`id_parada`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`bajada`) REFERENCES `PARADA`(`id_parada`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "importe_valido" CHECK("VIAJE"."importe" >= 0),
+	CONSTRAINT "sesion_valida" CHECK(("VIAJE"."fin" is null and "VIAJE"."sesion_activa" is not null and "VIAJE"."sesion_activa" = "VIAJE"."dispositivo") or ("VIAJE"."fin" is not null and "VIAJE"."sesion_activa" is null)),
+	CONSTRAINT "sentido_viaje" CHECK("VIAJE"."sentido" in ('ida','vuelta'))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `VIAJE_sesion_activa_unique` ON `VIAJE` (`sesion_activa`);
