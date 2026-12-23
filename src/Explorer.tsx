@@ -1,3 +1,4 @@
+import { Space } from "./Live";
 import React, { useRef, useEffect, useState } from "react";
 import {
   MapPin,
@@ -348,8 +349,12 @@ export function Explorer({
               Este piloto de Sistemas de Información I usa recorridos, horarios,
               tarifas y vehículos de ejemplo. El mapa de Santa Cruz de la Sierra
               usa calles de OpenStreetMap. Las paradas son aproximadas y los
-              trazados del piloto no representan recorridos oficiales ni
-              seguimiento GPS.
+              trazados del piloto no representan recorridos oficiales. Las
+              ubicaciones de micros corresponden a{" "}
+              {data.sim
+                ? "una simulación"
+                : "los datos compartidos por los conductores"}
+              .
             </p>
             <p>
               Tus favoritas, reportes y viajes quedan vinculados a tu cuenta.
@@ -546,6 +551,7 @@ export function InfoView({
                     className={"status " + (b.state === active ? "ok" : "")}
                   >
                     {b.state}
+                    <Space bus={b} />
                   </span>
                 </div>
               ))}

@@ -24,6 +24,24 @@ export interface Line {
   fares: Record<string, number>;
 }
 export interface Bus {
+  live: {
+    waiting?: boolean;
+    dir?: "ida" | "vuelta";
+    pos?: [number, number];
+    here?: number;
+    pickup?: number;
+    eta?: Record<number, number>;
+    schedule?: Record<string, Record<number, number>>;
+    turn?: string;
+    next?: string;
+    seconds?: number;
+    free: number;
+    taken: number;
+    held: number;
+    scan?: boolean;
+    off?: boolean;
+    issue?: { stage: string; name: string; time: number };
+  };
   linked: boolean;
   id: number;
   line: number;
@@ -51,6 +69,15 @@ export interface Report {
   place: string | null;
 }
 export interface Data {
+  sim: boolean;
+  ticket?: {
+    bus: number;
+    origin: number;
+    destination: number;
+    direction: string;
+    until: number;
+    amount: number;
+  };
   me: Identity;
   accounts: Account[];
   favorites: number[];

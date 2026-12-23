@@ -304,3 +304,71 @@
     font-size: 0.75rem;
   }
 }
+.moving {
+  position: absolute;
+  top: -32px;
+  left: -40px;
+  pointer-events: none;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #711433;
+  color: white;
+  border: 2px solid white;
+  border-radius: 16px;
+  padding: 5px 8px;
+  box-shadow: 0 3px 9px #3002;
+  transition: transform 2.8s linear;
+  white-space: nowrap;
+}
+.control {
+  background: #fcf6f8;
+  border: 1px solid #eedbe2;
+  padding: 16px;
+  border-radius: 18px;
+}
+.control select {
+  display: block;
+  width: 100%;
+  padding: 11px;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #ddcad2;
+}
+.seating {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  max-width: 360px;
+  width: 100%;
+  margin: auto;
+}
+.seating span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+  background: #ebe6e8;
+  border-radius: 9px;
+  gap: 3px;
+  font-size: 12px;
+}
+.seating span:nth-child(4n + 2) {
+  margin-right: 12px;
+}
+.seating .aboard {
+  background: #771734;
+  color: white;
+}
+.seating .held {
+  background: #ffc7d6;
+  color: #691634;
+}
+.capacity {
+  color: #761634;
+  font-size: 0.92rem;
+  display: block;
+}

@@ -1,3 +1,4 @@
+import { eta, Space } from "./Live";
 import React, { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -254,25 +255,33 @@ function Plan({
           <span>Pasaje simulado</span>
           <strong>{money(cost)}</strong>
         </div>
+        <Space bus={bus} />
+        <small>
+          Llegada ·{" "}
+          {eta(
+            bus.live.schedule?.[direction]?.[origin] ??
+              (bus.live.dir === direction ? bus.live.eta?.[origin] : undefined),
+          )}
+        </small>
         <button
           className="primary"
-          disabled={busy}
+          disabled={busy || !bus.live.free || !!bus.live.issue}
           onClick={() =>
             save(
               {
-                action: "board",
+                action: "buy",
                 bus: bus.id,
                 direction,
                 origin,
                 destination,
                 category,
               },
-              "Viaje registrado · Pago simulado",
+              "Ticket reservado · Pago simulado",
             )
           }
         >
           <Ticket size={19} />
-          Iniciar viaje
+          Comprar ticket
         </button>
         <small>
           {other
@@ -400,6 +409,8 @@ function Pass({
                 </small>
               </div>
             </div>
+            <Space bus={best.bus} />
+            <strong>{eta(best.bus.live.eta?.[pass.stop])}</strong>
             <small>
               El sistema prioriza llegar sin otro cambio, conservar la línea y
               recorrer menos paradas. Confirmá el sentido con el conductor.
@@ -569,8 +580,68 @@ export function Travel(
   const { data, line, refresh } = props;
   const trip = data.trips.find((t) => t.mine && !t.ended),
     history = data.trips.filter((t) => t.mine && t.ended);
-  const fleet = data.buses.filter(available),
-    [id, setBus] = useState(fleet.find((b) => b.line === line.id)?.id || 0);
+  const [id, setBus] = useState(
+    data.buses.find((b) => available(b) && b.line === line.id)?.id || 0,
+  );
+  const ticket = data.ticket;
+  const reserved = data.buses.find((b) => b.id === ticket?.bus);
+  if (ticket && reserved) {
+    const m = reserved.live;
+    const arrived = m.dir === ticket.direction && m.here === ticket.origin;
+    return (
+      <main className="page">
+        <section className="panel stack travel">
+          <h1>Mi ticket · {reserved.code}</h1>
+          <p>
+            {name(data, ticket.origin)} → {name(data, ticket.destination)}
+          </p>
+          <div className="control stack">
+            <h2>
+              {arrived
+                ? "Tu micro llegó"
+                : eta(
+                    m.schedule?.[ticket.direction]?.[ticket.origin] ??
+                      (m.dir === ticket.direction
+                        ? m.eta?.[ticket.origin]
+                        : undefined),
+                  )}
+            </h2>
+            <p>
+              Subida en {name(data, ticket.origin)} · {ticket.direction}
+            </p>
+            <Space bus={reserved} />
+            <small>
+              {money(ticket.amount)} · Reserva hasta las{" "}
+              {new Date(ticket.until).toLocaleTimeString("es-BO")}
+            </small>
+          </div>
+          {arrived && (
+            <button
+              disabled={props.busy}
+              className="primary"
+              onClick={() =>
+                props.save(
+                  { action: "board", bus: reserved.id },
+                  "Ya estás a bordo",
+                )
+              }
+            >
+              Subir al bus
+            </button>
+          )}
+          <button
+            className="lightBtn"
+            onClick={() =>
+              props.save({ action: "cancel" }, "Reserva cancelada")
+            }
+          >
+            Cancelar ticket
+          </button>
+        </section>
+      </main>
+    );
+  }
+  const fleet = data.buses.filter(available);
   const bus = fleet.find((b) => b.id === id) || fleet[0];
   return (
     <main className="page">
@@ -643,8 +714,8 @@ export function Travel(
         )}
         <small className="tripFoot">
           <ShieldCheck size={17} />
-          Piloto académico con pagos simulados. Las rutas son de ejemplo y no
-          hay seguimiento GPS.
+          Piloto académico con pagos simulados. Las rutas son de ejemplo y la
+          ubicación depende del modo activo.
         </small>
       </section>
     </main>
@@ -661,13 +732,6 @@ function Authorize({
 }: DriverProps & { trip: Trip }) {
   const line = routeOf(data, bus),
     path: Stop[] = segment(line, trip.direction, trip.boarding, trip.target);
-  const planned =
-    trip.target !== trip.destination &&
-    trip.target === line[trip.direction].at(-1)?.id;
-  const [reason, why] = useState(planned ? "Fin de ruta" : "Accidente");
-  const [spot, here] = useState(path.at(-2)?.id || trip.boarding);
-  const stop = reason === "Accidente" ? spot : trip.target;
-  const options: Choice[] = replacements(data, trip, stop, reason);
   const pass = pending(trip),
     left = useSeconds(data.clock, pass?.expires);
   const fields = {
@@ -709,74 +773,7 @@ function Authorize({
         </>
       ) : (
         <>
-          <div className="segmented">
-            {["Accidente", "Fin de ruta"].map((r) => (
-              <button
-                key={r}
-                aria-pressed={r === reason}
-                disabled={r === "Fin de ruta" && !planned}
-                onClick={() => why(r)}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-          {reason === "Accidente" ? (
-            <>
-              <label>
-                Parada de transbordo
-                <Select value={spot} onChange={(e) => here(+e.target.value)}>
-                  {path.slice(0, -1).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <div className="tripWarn">
-                <TriangleAlert size={20} />
-                <span>
-                  Al confirmar, se registrará el accidente y el micro {bus.code}{" "}
-                  quedará fuera de servicio.
-                </span>
-              </div>
-              {!planned && (
-                <small>
-                  Fin de ruta no corresponde porque el destino ya está cubierto
-                  por este micro.
-                </small>
-              )}
-            </>
-          ) : (
-            <p>
-              Confirmá que el micro llegó a la terminal{" "}
-              <strong>{name(data, stop)}</strong>. El pasajero todavía debe
-              llegar a {name(data, trip.destination)}.
-            </p>
-          )}
-          <small>
-            {options.length
-              ? "Sugerencia para el pasajero · Micro " +
-                options[0].bus.code +
-                " · " +
-                sense(options[0].direction)
-              : "Sin reemplazo compatible. El pasajero podrá consultar si se habilita otra unidad."}
-          </small>
-          <button
-            className="primary"
-            disabled={busy || path.length < 2}
-            onClick={() =>
-              save(
-                { ...fields, action: "authorize", reason, stop },
-                "Transbordo autorizado · Pase emitido",
-              )
-            }
-          >
-            <ShieldCheck size={19} />
-            {reason === "Accidente"
-              ? "Confirmar accidente y emitir pase"
-              : "Confirmar llegada y emitir pase"}
-          </button>
+          <small>Pasajero a bordo</small>
         </>
       )}
     </div>
@@ -876,7 +873,7 @@ export function DriverTravel(props: DriverProps) {
     [camera, show] = useState(false),
     [done, success] = useState(false);
   const trips = data.trips.filter((t) => !t.ended && t.bus === bus.id);
-  const ready = available(bus);
+  const ready = available(bus) && bus.live.scan;
   return (
     <div className="driverTrips">
       {done && (
@@ -967,7 +964,8 @@ export function DriverTravel(props: DriverProps) {
           </>
         ) : (
           <small>
-            Para validar un pase, esta unidad debe estar en servicio.
+            El escáner se habilita en la parada cuando hay un pase compatible y
+            espacio disponible.
           </small>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { useMicro } from "./App";
 import React, { useRef, useState, useEffect, useMemo } from "react";
 import {
   Layers,
@@ -180,6 +181,7 @@ function CityView({
     y: (h + top - bottom) / 2 - ((north + south) / 2) * fit,
     scale: fit,
   };
+  const { data } = useMicro();
   const current = clampView(custom || initial, w, h);
   const { x, y, scale } = current;
   const screen = (p: XY) => pixel(p, current);
@@ -390,6 +392,23 @@ function CityView({
                 />
               </g>
             </svg>
+            {data.buses
+              .filter(
+                (b) => b.live.pos && (mode !== "line" || b.line === line.id),
+              )
+              .map((b) => {
+                const [x, y] = screen(b.live.pos!);
+                return (
+                  <span
+                    key={b.id}
+                    className="moving"
+                    style={{ transform: "translate(" + x + "px," + y + "px)" }}
+                  >
+                    <BusFront size={15} />
+                    {b.code} · {b.live.free || "Lleno"}
+                  </span>
+                );
+              })}
             {known &&
               stops.map((s, i) => {
                 const first = i === 0,

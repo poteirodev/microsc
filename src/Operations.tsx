@@ -1,3 +1,4 @@
+import { Fleet, Drive } from "./Live";
 import React, { useState } from "react";
 import {
   BusFront,
@@ -71,13 +72,14 @@ export function DriverView({ data, save, busy }: Props) {
                 </p>
               </div>
             </div>
+            <Drive key={bus.id} bus={bus} />
             <DriverTravel key={bus.id} {...{ bus, data, save, busy }} />
             <div className="stack serviceOptions">
               <h3>Estado de la unidad</h3>
               {[active, inactive].map((state) => (
                 <button
                   key={state}
-                  disabled={busy || bus.state === state}
+                  disabled={!!bus.live.issue || busy || bus.state === state}
                   aria-pressed={state === bus.state}
                   onClick={() =>
                     save(
@@ -132,6 +134,7 @@ export function Admin(props: Props) {
             Cuentas.
           </p>
         </div>
+        <Fleet />
         <div className="segmented adminNav">
           {fields.map((f, i) => (
             <button

@@ -210,7 +210,7 @@ export default function App({ children }: { children: React.ReactNode }) {
     document.addEventListener("keydown", key);
     document.addEventListener("visibilitychange", changed);
     window.addEventListener("pageshow", changed);
-    const timer = setInterval(update, view === 6 || view === 4 ? 6000 : 15000);
+    const timer = setInterval(update, 3000);
     return () => {
       clearInterval(timer);
       document.removeEventListener("pointerdown", click);
@@ -257,6 +257,7 @@ export default function App({ children }: { children: React.ReactNode }) {
       sending.current = false;
     }
   }
+  const reserved = data?.buses.find((b) => b.id === data.ticket?.bus);
   const line = data?.lines.find((l) => l.id === selected) || data?.lines[0];
   if (view < 0) return children;
   if (login)
@@ -381,6 +382,27 @@ export default function App({ children }: { children: React.ReactNode }) {
           }}
         />
       )}
+      {view !== 6 &&
+        data.ticket &&
+        reserved &&
+        reserved.live.here === data.ticket.origin &&
+        reserved.live.dir === data.ticket.direction && (
+          <button
+            className="toast"
+            disabled={busy}
+            onClick={async () => {
+              if (
+                await save(
+                  { action: "board", bus: reserved.id },
+                  "Ya estás a bordo",
+                )
+              )
+                go(6);
+            }}
+          >
+            Llegó el {reserved.code} · Subir al bus
+          </button>
+        )}
       {notice && (
         <div className="toast" role="status">
           {notice}
