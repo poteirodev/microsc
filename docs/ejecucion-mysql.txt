@@ -1,0 +1,42 @@
+
+> micro-sc-next@2.0.0 test:mysql
+> node scripts/test-mysql.mjs
+
+✔ CP-12 | Las 62 paradas del piloto tienen referencias geográficas en Santa Cruz y alrededores (0.911225ms)
+✔ CP-13 | Cada par ordenado de paradas está conectado de extremo a extremo (13.072041ms)
+✔ CP-14 | La ida y la vuelta del centro al Segundo Anillo usan trazados distintos (0.673584ms)
+✔ CP-24 | Todos los puntos de recogida están sobre su trazado en ambos sentidos (1.39606ms)
+✔ CP-01 | Línea 8, horarios, precios y paradas en ambos sentidos (346.829574ms)
+✔ CP-02 | Búsqueda 35, búsqueda sin acento y consulta inexistente (330.231279ms)
+✔ CP-03 | Denuncia, tarifa obtenida del servidor y revisión en dos pasos (327.194088ms)
+✔ CP-04 | Se rechaza el cobro igual a la tarifa sin dejar reportes vacíos (410.231447ms)
+✔ CP-05 | Incidente sin línea con ubicación y un solo detalle (390.250691ms)
+✔ CP-06 | Conductor asignado retira el micro 08-12 y cambia el conteo (352.261005ms)
+✔ CP-07 | Se impide repetir el conductor de otra unidad (323.275084ms)
+✔ CP-08 | Alta y edición de una línea, horarios y paradas cambiadas (331.097603ms)
+✔ CP-09 | Conductor nuevo y vehículo vinculado, con control de placa duplicada (331.48585ms)
+✔ CP-10 | Clave compuesta de paradas y reversión de la transacción fallida (376.586202ms)
+✔ CP-11 | Persistencia al volver a abrir la base y ausencia de duplicación (335.007468ms)
+✔ CP-28 | Agregar y reordenar paradas en una línea larga desde administración (353.659711ms)
+✔ CP-29 | Actualizar el piloto anterior preserva la línea editada y el reporte (315.745171ms)
+✔ CP-30 | Buscar puntos estratégicos por nombre, categoría o zona (262.424346ms)
+✔ CP-15 | Accidente, reporte, retiro del micro y continuación con el importe original (353.919634ms)
+✔ CP-16 | Fin de ruta en Centro con conexión de la línea 8 a la 21 de vuelta (310.532999ms)
+✔ CP-17 | No se extiende un viaje directo ni se admite otra alta activa en el mismo navegador (302.122057ms)
+✔ CP-18 | Código privado, uso único y cierre que anula la autorización (298.649347ms)
+✔ CP-19 | Al vencer el pase solo el conductor de origen puede renovarlo y el código previo queda inválido (311.123846ms)
+✔ CP-20 | Sin reemplazo disponible no se acepta otro micro, un conductor incorrecto ni una ruta ajena (306.826651ms)
+✔ CP-21 | Una interrupción antes de la terminal conserva el enlace previsto (285.714194ms)
+✔ CP-22 | Dos lecturas simultáneas del mismo pase solo permiten una validación (297.061379ms)
+✔ CP-23 | El planificador rechaza trayectos inversos, vacíos e imposibles (282.762078ms)
+✔ CP-25 | Viaje entre dos paradas intermedias y accidente en una parada compartida (310.535693ms)
+✔ CP-26 | El sentido de vuelta invierte el orden y admite bajadas intermedias (283.31884ms)
+✔ CP-27 | Un transbordo en la terminal permite bajar en una nueva parada de la otra línea (312.558468ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8840.282768

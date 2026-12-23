@@ -1,0 +1,24 @@
+# OPCIONAL Y DE PAGO. Solo si el equipo desea alojar también MySQL en Render.
+# Crear este Blueprint aparte y revisar la región, el precio y docs/RENDER.md antes de aceptar.
+services:
+  - type: pserv
+    name: micro-sc-mysql
+    runtime: image
+    image:
+      url: docker.io/library/mysql:8.4
+    plan: 0.5c-512mb
+    disk:
+      name: datos-micro-sc
+      mountPath: /var/lib/mysql
+      sizeGB: 1
+    envVars:
+      - key: MYSQL_DATABASE
+        value: micro_sc
+      - key: MYSQL_USER
+        value: micro_sc
+      - key: MYSQL_ROOT_HOST
+        value: localhost
+      - key: MYSQL_PASSWORD
+        generateValue: true
+      - key: MYSQL_ROOT_PASSWORD
+        generateValue: true

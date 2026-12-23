@@ -1,0 +1,29 @@
+# Solo la app web. Conectá una base MySQL persistente. Ver docs/RENDER.md.
+services:
+  - type: web
+    name: micro-sc
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:render
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "24.24.0"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: MYSQL_HOST
+        sync: false
+      - key: MYSQL_PORT
+        sync: false
+      - key: MYSQL_DATABASE
+        sync: false
+      - key: MYSQL_USER
+        sync: false
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_SSL
+        value: "true"
+      - key: MICROSC_DEMO_PASSWORD
+        generateValue: true
