@@ -131,14 +131,15 @@ function CityView({
     small = w < 610;
   const pointers = useRef(new Map<number, XY>());
   const stops = reverse ? line.vuelta : line.ida;
-  const known = stops.every((s) => city.points[s.id]);
+  const known = !!line.shape || stops.every((s) => city.points[s.id]);
   const { pins, points: path } = useMemo(
     () =>
       routeGeometry(
         city,
         stops.map((s) => s.id),
+        line.shape?.[reverse ? "vuelta" : "ida"],
       ),
-    [city, stops],
+    [city, stops, line.shape, reverse],
   );
   const others = useMemo(
     () =>
@@ -151,6 +152,7 @@ function CityView({
               points: routeGeometry(
                 city,
                 (reverse ? l.vuelta : l.ida).map((s) => s.id),
+                l.shape?.[reverse ? "vuelta" : "ida"],
               ).points,
             }))
         : [],
@@ -565,6 +567,7 @@ function Vehicle({
   const untilStop = bus.live.support?.untilStop;
   const free = bus.live.free - (bus.live.support?.count ?? 0);
   const routeKey = JSON.stringify([
+    line.shape?.via,
     line.ida.map((s) => s.id),
     line.vuelta.map((s) => s.id),
   ]);

@@ -11,7 +11,7 @@ if (!existsSync(file))
 const old = new DatabaseSync(file, { readOnly: true });
 const db = await openMySQL();
 const tables =
-  "USUARIO ADMINISTRADOR CONDUCTOR PASAJERO ESTUDIANTE LINEA PARADA RECORRIDO DETALLE_RECORRIDO HORARIO TARIFA MICRO REPORTE DENUNCIA_COBRO INCIDENTE VIAJE TRANSBORDO".split(
+  "USUARIO ADMINISTRADOR CONDUCTOR PASAJERO ESTUDIANTE LINEA PARADA RECORRIDO DETALLE_RECORRIDO HORARIO TARIFA MICRO REPORTE DENUNCIA_COBRO INCIDENTE VIAJE TRANSBORDO TRAZADO".split(
     " ",
   );
 try {
@@ -27,7 +27,7 @@ try {
     .map((r) => r.name);
   const source = tables.filter((t) => existing.includes(t));
   if (
-    ![15, 17].includes(source.length) ||
+    ![15, 17, 18].includes(source.length) ||
     !tables.slice(0, 15).every((t) => source.includes(t)) ||
     !old.prepare("SELECT 1 FROM LINEA LIMIT 1").get()
   )

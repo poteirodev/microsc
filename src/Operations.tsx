@@ -1,3 +1,4 @@
+import { RouteEditor, type Drawing } from "./RouteEditor";
 import { Fleet, Drive } from "./Live";
 import React, { useState } from "react";
 import {
@@ -7,10 +8,7 @@ import {
   Plus,
   Pencil,
   UserRound,
-  Trash2,
   Power,
-  ChevronUp,
-  ChevronDown,
 } from "lucide-react";
 import {
   format,
@@ -272,22 +270,19 @@ function Editor({
   const line = target && "num" in target ? target : undefined;
   const bus = target && "plate" in target ? target : undefined;
   const driver = target && "license" in target ? target : undefined;
-  const [stops, order] = useState(line?.ida.map((s) => s.id) || []);
-  function move(i: number, offset: number) {
-    const next = [...stops];
-    next.splice(i + offset, 0, ...next.splice(i, 1));
-    order(next);
-  }
+  const drawing = React.useRef<Drawing>(null);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
     const common = { id: target?.id };
+    const plan = drawing.current?.value();
+    if (tab === 0 && !plan) return;
     const values =
       tab === 0
         ? {
             action: "line",
             ...f,
-            stops,
+            ...plan,
             fares: Object.fromEntries(
               types.map((type) => [type, Number(f[type])]),
             ),
@@ -315,76 +310,23 @@ function Editor({
   return (
     <form className="stack" onSubmit={submit}>
       {tab === 0 ? (
-        <>
-          <label>
-            Número de línea
-            <input
-              name="num"
-              defaultValue={line?.num}
-              placeholder="Ej. 52"
-              required
-              maxLength={5}
-            />
-          </label>
-          <section className="editorStops">
-            <h3>Paradas de ida</h3>
-            <small>
-              Agregá una parada y usá las flechas para moverla. La vuelta
-              invierte el orden.
-            </small>
-            {stops.map((id, i) => (
-              <div key={id}>
-                <span>{i + 1}</span>
-                <div className="grow">
-                  {data.stops.find((s) => s.id === id)?.name}
-                </div>
-                <button
-                  type="button"
-                  className="iconBtn"
-                  disabled={!i}
-                  aria-label={"Subir parada " + (i + 1)}
-                  onClick={() => move(i, -1)}
-                >
-                  <ChevronUp size={18} />
-                </button>
-                <button
-                  type="button"
-                  className="iconBtn"
-                  disabled={i === stops.length - 1}
-                  aria-label={"Bajar parada " + (i + 1)}
-                  onClick={() => move(i, 1)}
-                >
-                  <ChevronDown size={18} />
-                </button>
-                <button
-                  type="button"
-                  aria-label={"Quitar parada " + (i + 1)}
-                  className="iconBtn"
-                  onClick={() => order(stops.filter((n) => n !== id))}
-                >
-                  <Trash2 size={17} />
-                </button>
-              </div>
-            ))}
-            {stops.length < 32 && (
-              <Select
-                value=""
-                aria-label="Agregar parada"
-                onChange={(e) => {
-                  if (e.target.value) order([...stops, +e.target.value]);
-                }}
-              >
-                <option value="">Agregar parada…</option>
-                {data.stops
-                  .filter((s) => !stops.includes(s.id))
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-              </Select>
-            )}
-          </section>
+        <RouteEditor
+          editor={drawing}
+          catalog={data.stops}
+          line={line}
+          numberField={
+            <label>
+              Número de línea
+              <input
+                name="num"
+                defaultValue={line?.num}
+                placeholder="Ej. 52"
+                required
+                maxLength={5}
+              />
+            </label>
+          }
+        >
           <label>
             Días de servicio
             <Select name="days" defaultValue={line?.days}>
@@ -435,7 +377,7 @@ function Editor({
               </label>
             ))}
           </div>
-        </>
+        </RouteEditor>
       ) : tab === 1 ? (
         <>
           <div className="pair">

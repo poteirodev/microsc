@@ -1,0 +1,245 @@
+dialog:has(.routeStudio) {
+  width: min(1080px, 96vw);
+  max-height: 94dvh;
+}
+dialog:has(.routeStudio) .modalHead {
+  z-index: 5;
+}
+dialog:has(.routeStudio) .modalBody {
+  padding: 16px 20px;
+}
+.routeStudio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(310px, 1fr);
+  gap: 22px;
+  min-width: 0;
+}
+.routeWorkspace,
+.routeDetails {
+  min-width: 0;
+}
+.routeDetails {
+  max-height: min(66dvh, 680px);
+  overflow: auto;
+  padding: 2px 10px 5px 2px;
+  overscroll-behavior: contain;
+}
+.routeStudio button:not(.primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 34px;
+  color: #71173a;
+  border-radius: 9px;
+}
+.routeStudio button:hover:not(:disabled) {
+  background: #f7ebef;
+}
+.routeStudio button:disabled {
+  opacity: 0.35;
+}
+.routeStudio .routeBar,
+.routeSelected,
+.routeHelp,
+.routeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.routeBar {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.routeBar > div {
+  display: flex;
+  background: #f6f0f2;
+  padding: 3px;
+  border-radius: 11px;
+}
+.routeBar button {
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 640;
+}
+.routeBar span {
+  font-size: 13px;
+  font-weight: 620;
+  color: #514149;
+}
+.routeBar > div button[aria-pressed="true"],
+.routeBar > div button[aria-pressed="true"]:hover {
+  background: #81193d;
+  color: white;
+}
+.routeBar > div button + button[aria-pressed="true"] {
+  background: #116f75;
+}
+.routeFrame {
+  height: clamp(300px, 47dvh, 525px);
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #dfd7d9;
+  background: #eeedeb;
+}
+.routeSurface,
+.routeSurface canvas,
+.routeSurface svg,
+.routeWait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.routeSurface {
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.routeSurface:active {
+  cursor: grabbing;
+}
+.routeSurface svg,
+.routeSurface canvas {
+  pointer-events: none;
+}
+.routeTools {
+  display: grid;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  gap: 4px;
+}
+.routeTools button,
+.routeSelected button {
+  width: 38px;
+  height: 38px;
+  background: #fff;
+  box-shadow: 0 1px 6px #36162423;
+}
+.routeCredit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: #fffd;
+  padding: 4px 7px;
+  font-size: 10px;
+  color: #4d4148;
+}
+.routeWait {
+  display: grid;
+  place-content: center;
+  background: #fffd;
+  color: #68152f;
+  font-size: 14px;
+}
+.routeHelp,
+.routeSelected {
+  padding: 10px 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #59444c;
+}
+.routeHelp svg,
+.routeSelected svg {
+  flex-shrink: 0;
+  color: #82193b;
+}
+.routeSelected {
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: #fbf4f6;
+}
+.routeSelected input,
+.routeSelected span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.routeSelected input {
+  min-height: 38px;
+  padding: 6px 9px;
+}
+.routeList {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.routeList > small {
+  line-height: 1.4;
+}
+.routeRow {
+  gap: 1px;
+  padding: 6px 0;
+  border-bottom: 1px solid #ebdfe3;
+}
+.routeRow > span {
+  display: grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #f4e5eb;
+  color: #701936;
+  font-size: 12px;
+  font-weight: 700;
+}
+.routeRow .routeName {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start !important;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 620;
+}
+.routeName small {
+  font-size: 11px;
+  font-weight: 460;
+  margin-top: 2px;
+}
+.routeList .select,
+.routeList select {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 760px) {
+  dialog:has(.routeStudio) {
+    width: 100%;
+    max-height: 100dvh;
+    border-radius: 12px;
+  }
+  dialog:has(.routeStudio) .modalBody {
+    padding: 12px;
+  }
+  .routeStudio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .routeDetails {
+    overflow: visible;
+    max-height: none;
+    padding: 0;
+  }
+  .routeBar button {
+    padding: 0 9px;
+  }
+  .routeBar span {
+    font-size: 12px;
+  }
+  .routeFrame {
+    height: clamp(250px, 43dvh, 420px);
+  }
+  .routeTools button {
+    height: 41px;
+    width: 41px;
+  }
+  .routeSelected input {
+    font-size: 16px;
+  }
+}

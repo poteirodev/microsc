@@ -12,8 +12,14 @@ export interface Stop {
   x: number;
   y: number;
 }
+export type RouteShape = { points: [number, number][]; offsets: number[] };
 export interface Line {
   id: number;
+  shape?: {
+    ida: RouteShape;
+    vuelta: RouteShape;
+    via: Record<string, [number, number][]>;
+  } | null;
   num: string;
   name: string;
   days: string;

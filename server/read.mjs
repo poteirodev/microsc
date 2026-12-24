@@ -55,8 +55,8 @@ export async function prepare(db) {
 export async function read(db, passenger = 1) {
   const queries = [
     [
-      `SELECT l.id_linea id,l.numero num,l.nombre name,h.hora_inicio start,h.hora_fin end,h.dias_servicio days
-     FROM LINEA l JOIN HORARIO h USING(id_linea) ORDER BY CAST(numero AS SIGNED),numero`,
+      `SELECT l.id_linea id,l.numero num,l.nombre name,h.hora_inicio start,h.hora_fin end,h.dias_servicio days,t.geometria shape
+     FROM LINEA l JOIN HORARIO h USING(id_linea) LEFT JOIN TRAZADO t ON t.id_linea=l.id_linea ORDER BY CAST(numero AS SIGNED),numero`,
     ],
     [
       "SELECT id_parada id,nombre name,ubicacion place,x,y FROM PARADA ORDER BY nombre",
@@ -90,6 +90,7 @@ export async function read(db, passenger = 1) {
   for (const s of stops) s.kind = stopKind(s.id);
   const stopMap = new Map(stops.map((s) => [s.id, s]));
   for (const l of lines) {
+    if (typeof l.shape === "string") l.shape = JSON.parse(l.shape);
     const path = (direction) =>
       visits
         .filter((v) => v.line === l.id && v.direction === direction)

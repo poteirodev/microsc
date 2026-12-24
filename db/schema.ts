@@ -255,3 +255,8 @@ export const transbordo = table(
     ),
   ],
 );
+
+export const trazado = table("TRAZADO", {
+  linea: id("id_linea").references(() => linea.id, { onDelete: "cascade" }),
+  geometria: requerido("geometria"),
+});

@@ -50,7 +50,7 @@ export async function checkIntegrity(db) {
         "SELECT @@foreign_key_checks enabled,(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) total,(SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE()) fks",
       ],
     ]);
-    if (+row.enabled !== 1 || row.total !== 21 || row.fks !== 36)
+    if (+row.enabled !== 1 || row.total !== 22 || row.fks !== 37)
       throw Error("Revisar esquema MySQL " + JSON.stringify(row));
   } else {
     const [issues, [count]] = await db.query([
@@ -59,7 +59,7 @@ export async function checkIntegrity(db) {
         "SELECT count(*) total FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'",
       ],
     ]);
-    if (issues.length || count.total !== 17)
+    if (issues.length || count.total !== 18)
       throw Error("Revisar integridad SQLite");
   }
 }

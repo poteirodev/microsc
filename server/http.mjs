@@ -63,7 +63,7 @@ async function body(req) {
     403,
   );
   ensure(
-    Number(req.headers.get("content-length")) <= 8192,
+    Number(req.headers.get("content-length")) <= 24576,
     "Demasiados datos.",
     413,
   );
@@ -75,7 +75,7 @@ async function body(req) {
     const { value, done } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > 8192) {
+    if (total > 24576) {
       await reader.cancel();
       throw new Problem(413, "Demasiados datos.");
     }

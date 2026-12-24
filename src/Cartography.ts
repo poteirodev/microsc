@@ -34,7 +34,13 @@ export const point = ([lat, lon]: XY): XY => [
 export function routeGeometry(
   city: Pick<MapData, "points" | "paths" | "sections">,
   ids: number[],
+  shape?: { points: XY[]; offsets: number[] },
 ) {
+  if (shape)
+    return {
+      points: shape.points,
+      pins: shape.offsets.map((i) => shape.points[i]),
+    };
   const pins = ids.map((id) =>
     city.points[id] ? point(city.points[id]) : ([0, 0] as XY),
   );

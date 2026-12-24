@@ -246,6 +246,7 @@ export function Drive({ bus: b }: { bus: Bus }) {
         const { points, pins } = routeGeometry(
           city,
           route.map((s) => s.id),
+          line.shape?.[m.dir || "ida"],
         );
         draw(el, city, v, h, pins);
         const c = el.getContext("2d")!;

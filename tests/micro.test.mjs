@@ -309,3 +309,62 @@ scenario(
     assert.deepEqual(find("Barrio Cooper"), ["8", "96"]);
   },
 );
+
+scenario(
+  "Editor de rutas guarda paradas, desvíos y trazados separados sin modificar otras líneas",
+  async (db, previous) => {
+    const city = JSON.parse(
+      (await import("node:fs")).readFileSync("public/santacruz.json"),
+    );
+    const { point } = await import("../src/Cartography.ts");
+    const { track } = await import("../src/motion.mjs");
+    const [x, y] = point(city.points[102]);
+    const design = {
+      added: [{ id: -1, x, y, name: "Nueva parada de prueba" }],
+      via: { "101:-1": [point(city.points[201])] },
+    };
+    const request = { ...line, stops: [101, -1, 103], design };
+    const data = await call(db, request);
+    const saved = data.lines.find((l) => l.num === line.num);
+    assert.ok(saved.ida[1].id > 0);
+    assert.equal(saved.ida[1].name, design.added[0].name);
+    assert.deepEqual(
+      data.lines.find((l) => l.id === 8).ida,
+      previous.lines.find((l) => l.id === 8).ida,
+    );
+    assert.deepEqual(saved.vuelta, [...saved.ida].reverse());
+    assert.notDeepEqual(
+      saved.shape.ida.points,
+      [...saved.shape.vuelta.points].reverse(),
+    );
+    assert.deepEqual(
+      saved.shape.via["101:" + saved.ida[1].id],
+      design.via["101:-1"],
+    );
+    for (const dir of ["ida", "vuelta"]) {
+      const t = track(city, saved, dir);
+      assert.deepEqual(t.at.map(t.posAt), t.pins);
+    }
+    const again = await call(db, {
+      ...line,
+      id: saved.id,
+      stops: saved.ida.map((s) => s.id),
+      design: { added: [], via: {} },
+    });
+    assert.deepEqual(again.lines.find((l) => l.id === saved.id).shape.via, {});
+    await call(
+      db,
+      {
+        ...request,
+        num: "74",
+        design: {
+          ...design,
+          added: [{ id: -1, x: 39000, y: 39000, name: "Afuera" }],
+        },
+      },
+      400,
+    );
+    assert.equal((await call(db)).stops.length, data.stops.length);
+    await checkIntegrity(db);
+  },
+);

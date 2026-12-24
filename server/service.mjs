@@ -1,3 +1,4 @@
+import { lineDrawing } from "./lineDrawing.mjs";
 import { prices } from "./pilot.mjs";
 import { InputError } from "./transfers.mjs";
 function check(test, message = "Revisá los campos obligatorios.") {
@@ -183,7 +184,17 @@ export function changes(data, p, userId) {
           new Set(p.stops).size === p.stops.length,
         "Elegí de 2 a 32 paradas diferentes.",
       );
-      const seq = p.stops.map((stop) => row(data.stops, stop));
+      const old = data.lines.find((l) => l.id === p.id);
+      const changed =
+        !old ||
+        old.ida.length !== p.stops.length ||
+        p.stops.some((id, i) => old.ida[i]?.id !== id);
+      const design = p.design ? lineDrawing(data, p, newId) : null;
+      const seq = design?.seq ?? p.stops.map((stop) => row(data.stops, stop));
+      check(
+        design || !changed || (!old?.shape && seq.every((s) => s.id < 100000)),
+        "Usá el mapa para actualizar el trazado.",
+      );
       const time = /^([01]\d|2[0-3]):[0-5]\d$/;
       check(
         time.test(p.start) && time.test(p.end) && p.start < p.end,
@@ -222,6 +233,17 @@ export function changes(data, p, userId) {
                 id,
               ],
             ];
+      if (design) {
+        ops.push(
+          ...design.ops,
+          ["DELETE FROM TRAZADO WHERE id_linea=?", id],
+          [
+            "INSERT INTO TRAZADO(id_linea,geometria) VALUES(?,?)",
+            id,
+            JSON.stringify(design.shape),
+          ],
+        );
+      }
       ops.push([
         "INSERT INTO HORARIO(id_linea,hora_inicio,hora_fin,dias_servicio) VALUES(?,?,?,?)",
         id,

@@ -12,6 +12,7 @@ export function track(city, line, dir) {
     { points, pins } = routeGeometry(
       city,
       stops.map((s) => s.id),
+      line.shape?.[dir],
     );
   if (!points.length) return null;
   const lengths = [0];
@@ -39,7 +40,9 @@ export function track(city, line, dir) {
     }
     return { d, best };
   }
-  const at = pins.map((p) => nearest(p).d);
+  const at =
+    line.shape?.[dir]?.offsets.map((i) => lengths[i]) ??
+    pins.map((p) => nearest(p).d);
   const posAt = (n) => {
     const j = lengths.findIndex((l) => l >= n);
     if (j < 1) return j === 0 ? points[0] : points.at(-1);
