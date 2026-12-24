@@ -138,6 +138,14 @@ export async function travelChanges(db, data, p, device, userId) {
     );
     const trip = data.trips.find((t) => t.id === pass.trip && !t.ended);
     requireThat(trip, "El viaje ya no está activo.");
+    const support = bus.live?.support;
+    if (support)
+      requireThat(
+        pass.reason === "Accidente" &&
+          trip.bus === support.source &&
+          pass.stop === support.stop,
+        "El pase no corresponde al micro accidentado asignado.",
+      );
     const match = replacements(data, trip, pass.stop, pass.reason).find(
       (o) => o.bus.id === bus.id && (!bus.live || bus.live.here === pass.stop),
     );

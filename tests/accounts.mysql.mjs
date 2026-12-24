@@ -243,14 +243,19 @@ test("CA-03 | Asignación única de conductor y revocación de accesos anteriore
 
 test("CA-04 | Accidente en Segundo Anillo. Pase privado y canje único en otro micro", async () => {
   await call(admin, { action: "simulate", on: true });
-  await call(user, {
+  const extra = person("Luis");
+  await sign(extra, "register");
+  const booking = {
     action: "buy",
     bus: a.id,
     direction: "ida",
     origin: 101,
     destination: 103,
     category: "General",
-  });
+  };
+  await call(extra, booking);
+  await call(extra, { action: "board", bus: a.id });
+  await call(user, booking);
   const data = await call(user, { action: "board", bus: a.id });
   await db.query([
     [
@@ -300,23 +305,79 @@ test("CA-04 | Accidente en Segundo Anillo. Pase privado y canje único en otro m
   assert.ok(!(await call(second)).buses.find((x) => x.id === b.id).live.scan);
   const report = (await call(admin)).buses.find((x) => x.id === a.id).live
     .issue;
-  assert.equal(report.count, 1);
+  assert.equal(report.count, 2);
   assert.ok(report.choices.some((c) => c.id === b.id));
   await call(admin, support);
   await call(admin, support, 409);
   const assigned = (await call(second)).buses.find((x) => x.id === b.id).live;
   assert.equal(assigned.support.source, a.id);
   assert.ok(assigned.scan);
+  assert.ok(assigned.waiting && assigned.support.arrived);
+  const collected = {
+    action: "collected",
+    bus: b.id,
+    source: a.id,
+    assignment: assigned.support.id,
+  };
+  await call(first, collected, 403);
+  await call(second, collected, 409);
+  // Simular una conexión lenta, mucho después del fin de la parada normal.
+  await db.query([
+    [
+      "UPDATE OPERACION SET estado=JSON_SET(estado,'$.start',?)",
+      Date.now() - 310000,
+    ],
+  ]);
+  const held = (await call(second)).buses.find((x) => x.id === b.id).live;
+  assert.ok(held.waiting && held.scan);
+  assert.equal(held.here, 102);
   assert.equal(driver.trips[0].passes[0].code, null);
   const ticket = (await call(user)).trips[0].passes[0];
   assert.equal(ticket.code.length, 10);
   assert.deepEqual((await call(admin)).trips, []);
   const redeem = { action: "redeem", code: "MSC1-" + ticket.code, bus: b.id };
   await call(user, redeem, 403);
+  await call(second, { ...redeem, code: "INVALIDO" }, 400);
+  assert.equal(
+    (await call(second)).buses.find((x) => x.id === b.id).live.support.scanned,
+    0,
+  );
   await call(second, redeem);
+  await call(second, redeem, 400);
+  await call(second, collected, 409);
+  const partial = (await call(second)).buses.find((x) => x.id === b.id).live;
+  assert.ok(
+    partial.waiting &&
+      partial.scan &&
+      partial.support.count === 1 &&
+      partial.support.scanned === 1,
+  );
+  const ticket2 = (await call(extra)).trips[0].passes[0];
+  assert.notEqual(ticket2.code, ticket.code);
+  await call(second, {
+    ...redeem,
+    code: ticket2.code,
+    assignment: assigned.support.id,
+  });
+  const checked = (await call(second)).buses.find((x) => x.id === b.id).live;
+  assert.ok(
+    checked.waiting &&
+      checked.support.scanned === 2 &&
+      checked.support.count === 0,
+  );
+  await call(admin, { ...ref, action: "restore" }, 409);
+  await call(second, { ...collected, assignment: -1 }, 409);
+  const resumed = (await call(second, collected)).buses.find(
+    (x) => x.id === b.id,
+  ).live;
+  assert.ok(!resumed.waiting && !resumed.support);
+  assert.equal(resumed.dir, "ida");
+  await call(second, collected, 409);
   await call(admin, { ...ref, action: "restore" });
   await call(second, redeem, 400);
   assert.deepEqual((await call(first)).trips, []);
+  const ride = (await call(extra)).trips[0];
+  await call(extra, { action: "finish", trip: ride.id, version: ride.version });
   const next = (await call(user)).trips[0];
   assert.equal(next.bus, b.id);
   assert.equal(next.amount, trip.amount);

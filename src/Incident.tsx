@@ -45,7 +45,12 @@ export function Incident({
         {i.stage}
       </span>
       <strong>Pasajeros por recoger · {i.count}</strong>
-      {!!i.count && (
+      {i.confirming && (
+        <small>
+          El micro de apoyo está validando pases. Falta confirmar la recogida.
+        </small>
+      )}
+      {!!i.count && !i.confirming && (
         <>
           {receiver && (
             <span>
@@ -122,7 +127,7 @@ export function Incident({
           revisión.
         </small>
       )}
-      {(pending || !i.count) && (
+      {(pending || (!i.count && !i.confirming)) && (
         <button
           className={pending && i.count ? "lightBtn" : "primary"}
           disabled={busy}

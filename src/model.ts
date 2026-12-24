@@ -51,6 +51,12 @@ export interface Bus {
     scan?: boolean;
     off?: boolean;
     support?: {
+      id: number;
+      arrived: boolean;
+      scanned: number;
+      untilStop?: number;
+      remaining: number;
+      expired: number;
       source: number;
       code: string;
       name: string;
@@ -58,6 +64,7 @@ export interface Bus {
       count: number;
     };
     issue?: {
+      confirming?: boolean;
       stage: string;
       name: string;
       time: number;

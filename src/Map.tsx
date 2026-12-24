@@ -562,6 +562,7 @@ function Vehicle({
   const marker = useRef<HTMLSpanElement>(null);
   const camera = useRef(view);
   const { pos, phase, received, simulated, dir, waiting, here } = bus.live;
+  const untilStop = bus.live.support?.untilStop;
   const free = bus.live.free - (bus.live.support?.count ?? 0);
   const routeKey = JSON.stringify([
     line.ida.map((s) => s.id),
@@ -592,7 +593,12 @@ function Vehicle({
             : "";
       if (sample && phase !== undefined) {
         const state = sample(
-          phase + Math.max(0, performance.now() - start) / 1000,
+          phase +
+            Math.min(
+              Math.max(0, performance.now() - start),
+              untilStop ?? Infinity,
+            ) /
+              1000,
         );
         if (state) {
           p = state.pos as XY;
@@ -612,7 +618,7 @@ function Vehicle({
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [pos, phase, received, sample, waiting, here]);
+  }, [pos, phase, received, sample, waiting, here, untilStop]);
   return (
     <span
       ref={marker}

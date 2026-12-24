@@ -145,6 +145,21 @@ export function terminalWindow(line, b, state, now) {
     stop: event.stop,
   };
 }
+// Una recogida simulada se calcula en el servidor incluso si el navegador
+// estuvo suspendido al pasar por la parada. El GPS siempre usa la posición real.
+function resumeSupport(state, issue, line, now) {
+  const job = issue.pickup;
+  if (job?.arrival != null && now >= job.arrival && state.start) {
+    const index = line[job.dir].findIndex((s) => s.id === issue.stop);
+    if (index >= 0)
+      state.dispatch[issue.receiver] = {
+        dir: job.dir,
+        start: now - index * leg * 1000,
+      };
+  }
+  delete issue.receiver;
+  delete issue.pickup;
+}
 export async function live(run, data, actor, state, now = Date.now()) {
   data.sampled = now;
   for (const t of data.trips) {
@@ -170,8 +185,15 @@ export async function live(run, data, actor, state, now = Date.now()) {
     const gps = state.gps[b.id];
     const tracking =
       b.linked && gps?.driver === b.driver && now - gps.time < 30000;
+    const assigned = Object.values(state.cases).find(
+      (i) => i.receiver === b.id,
+    );
     const simulated =
-      data.sim && !tracking && b.state === "En servicio" && !issue;
+      data.sim &&
+      !tracking &&
+      b.state === "En servicio" &&
+      !issue &&
+      !(assigned?.pickup && assigned.pickup.arrival == null);
     if (!b.linked && !simulated && actor.role !== "admin")
       b.state = "Fuera de servicio";
     if (b.state === "En servicio" && !issue && line) {
@@ -187,9 +209,15 @@ export async function live(run, data, actor, state, now = Date.now()) {
           : (now - state.start) / 1000 -
             offset * 67 +
             (line.id === 8 ? 0 : 15 + ((line.id * 13) % 34));
-        const phase = ((elapsed % cycle) + cycle) % cycle;
+        const support = assigned?.pickup?.arrival != null ? assigned : null;
+        const hold = support && now >= support.pickup.arrival;
+        const phase = hold
+          ? (support.pickup.dir === "ida" ? 0 : half) +
+            line[support.pickup.dir].findIndex((s) => s.id === support.stop) *
+              leg
+          : ((elapsed % cycle) + cycle) % cycle;
         loc = locate(line, phase < half ? "ida" : "vuelta", phase % half);
-        loc.waiting = dispatch?.start === 0;
+        loc.waiting = !!hold || dispatch?.start === 0;
         if (!loc.waiting) loc.phase = phase;
         loc.schedule = {};
         for (const direction of ["ida", "vuelta"])
@@ -246,15 +274,39 @@ export async function live(run, data, actor, state, now = Date.now()) {
         ),
     );
     const receiver = data.buses.find((b) => b.id === issue.receiver);
-    if (receiver && pending.length)
-      receiver.live.support = {
+    const job = issue.pickup;
+    const scanned = job?.scanned ?? 0;
+    if (receiver && (job || pending.length)) {
+      const m = receiver.live;
+      const count = Math.min(
+        m.free,
+        pending.length,
+        job ? Math.max(0, job.limit - scanned) : 18,
+      );
+      const arrived =
+        m.here === issue.stop && (!job || job.dir === m.dir) && !m.issue;
+      m.support = {
         source: source.id,
         code: source.code,
         stop: issue.stop,
         name: issue.name,
-        count: Math.min(receiver.live.free, pending.length),
+        count,
+        scanned,
+        arrived,
+        id: job?.id ?? issue.time,
+        untilStop:
+          job?.arrival == null ? undefined : Math.max(0, job.arrival - now),
+        remaining: pending.length,
+        expired: pending.filter((t) =>
+          t.passes.some((p) => !p.used && !p.cancelled && p.expires <= now),
+        ).length,
       };
-    source.live.issue = { ...issue, count: pending.length };
+    }
+    source.live.issue = {
+      ...issue,
+      count: pending.length,
+      confirming: !!job && scanned > 0,
+    };
     if (actor.role === "admin") {
       const choices = [];
       for (const bus of data.buses) {
@@ -263,17 +315,7 @@ export async function live(run, data, actor, state, now = Date.now()) {
           bus.live.issue ||
           bus.live.free <= 0 ||
           Object.entries(state.cases).some(
-            ([id, c]) =>
-              +id !== source.id &&
-              c.receiver === bus.id &&
-              data.trips.some(
-                (t) =>
-                  !t.ended &&
-                  t.bus === +id &&
-                  t.passes.some(
-                    (p) => !p.used && !p.cancelled && p.reason === "Accidente",
-                  ),
-              ),
+            ([id, c]) => +id !== source.id && c.receiver === bus.id,
           )
         )
           continue;
@@ -378,7 +420,11 @@ export async function operate(
       409,
     );
   if (["status", "bus"].includes(p.action))
-    ensure(!issue, "La unidad requiere revisión administrativa.", 409);
+    ensure(
+      !issue && !m?.support,
+      "La unidad requiere revisión o tiene una recogida asignada.",
+      409,
+    );
   if (p.action === "simulate") {
     ensure(typeof p.on === "boolean");
     state.start = p.on ? now : 0;
@@ -387,7 +433,7 @@ export async function operate(
     state.closedRuns = {};
   } else if (p.action === "dispatch") {
     ensure(
-      m?.simulated && available(b) && !issue,
+      m?.simulated && available(b) && !issue && !m.support,
       "Revisá la unidad y la simulación.",
     );
     if (p.dir === "start") {
@@ -402,6 +448,10 @@ export async function operate(
     }
   } else if (p.action === "gps") {
     delete state.dispatch[b.id];
+    if (!p.stop && m.support) {
+      const job = state.cases[m.support.source]?.pickup;
+      if (job) delete job.arrival;
+    }
     if (p.stop) delete state.gps[b.id];
     else {
       ensure(
@@ -642,10 +692,58 @@ export async function operate(
       ]);
       record.stage = "Confirmado";
     }
+    ensure(
+      !record.pickup?.scanned,
+      "El conductor debe confirmar los pases leídos antes de reasignar.",
+      409,
+    );
+    if (record.receiver) resumeSupport(state, record, line, now);
+    const target = data.buses.find((v) => v.id === choice.id);
+    const dir = target.live.dir;
+    const index = line[dir].findIndex((s) => s.id === record.stop);
+    const half = (line.ida.length - 1) * leg + dwell;
+    const seconds =
+      choice.seconds === 0
+        ? 0
+        : choice.waiting
+          ? Math.max(0, index * leg - dwell)
+          : Math.max(0, index * leg - (target.live.phase % half));
+    record.pickup = {
+      id: now,
+      dir,
+      scanned: 0,
+      limit: Math.min(issue.count, choice.free),
+      arrival: target.live.simulated
+        ? now + Math.round(seconds * 1000)
+        : undefined,
+    };
     record.receiver = choice.id;
     record.assignedBy = key;
     if (choice.waiting && choice.seconds > 0)
       state.dispatch[choice.id].start = now;
+  } else if (p.action === "collected") {
+    const help = m?.support;
+    ensure(
+      help && help.id === p.assignment && help.source === p.source,
+      "La asignación cambió. Revisá el servicio.",
+      409,
+    );
+    const record = state.cases[help.source];
+    ensure(
+      record?.receiver === b.id &&
+        record.stage === "Confirmado" &&
+        help.scanned > 0 &&
+        help.count === 0,
+      "Todavía faltan pases por validar.",
+      409,
+    );
+    (record.collections ??= []).push({
+      bus: b.id,
+      driver: b.driver,
+      time: now,
+      count: help.scanned,
+    });
+    resumeSupport(state, record, line, now);
   } else if (p.action === "confirm" || p.action === "restore") {
     const confirm = p.action === "confirm";
     ensure(
@@ -656,7 +754,12 @@ export async function operate(
     );
     if (confirm) state.cases[b.id].stage = "Confirmado";
     else {
-      ensure(!issue.count, "Aún hay pasajeros esperando el transbordo.", 409);
+      ensure(
+        !issue.count && !issue.confirming,
+        "Faltan pasajeros o la confirmación del conductor de apoyo.",
+        409,
+      );
+      if (issue.receiver) resumeSupport(state, state.cases[b.id], line, now);
       state.history ??= [];
       state.history.push({
         ...state.cases[b.id],
@@ -674,8 +777,50 @@ export async function operate(
       ],
     ]);
   } else {
-    if (p.action === "redeem")
+    if (p.action === "finish") {
+      const t = data.trips.find((t) => t.mine && t.id === p.trip && !t.ended);
+      const original = data.buses.find((v) => v.id === t?.bus);
+      const record = state.cases[t?.bus];
+      if (
+        record?.receiver &&
+        !record.pickup?.scanned &&
+        original.live.issue?.count === 1 &&
+        t.passes.some(
+          (pass) =>
+            pass.reason === "Accidente" && !pass.cancelled && !pass.used,
+        )
+      ) {
+        resumeSupport(
+          state,
+          record,
+          data.lines.find((l) => l.id === original.line),
+          now,
+        );
+      }
+    }
+    if (p.action === "redeem") {
       ensure(m.scan && m.free > 0, "No hay pases compatibles en esta parada.");
+      if (m.support) {
+        const h = m.support;
+        ensure(
+          h.arrived &&
+            h.count > 0 &&
+            (p.assignment === undefined || p.assignment === h.id),
+          "El pase no corresponde a esta recogida.",
+          409,
+        );
+        const record = state.cases[h.source];
+        // Forma parte de la misma transacción que la validación del pase.
+        record.pickup ??= {
+          id: record.time,
+          dir: m.dir,
+          scanned: 0,
+          limit: h.count,
+          arrival: m.simulated ? now : undefined,
+        };
+        record.pickup.scanned++;
+      }
+    }
     return false;
   }
   return true;
@@ -692,7 +837,11 @@ export function atDestination(data, state, t) {
     return false;
   const bus = data.buses.find((b) => b.id === t.bus),
     m = bus?.live;
-  if (!m || m.issue || m.waiting || bus.state !== "En servicio") return false;
+  if (!m || m.issue || bus.state !== "En servicio") return false;
+  if (m.waiting)
+    return (
+      !!m.support?.arrived && m.dir === t.direction && m.here === t.destination
+    );
   const since = Math.max(t.started, ...t.passes.map((p) => p.used || 0));
   if (!m.simulated) {
     const gps = state.gps[bus.id];

@@ -73,7 +73,7 @@ export function Fleet() {
               ))}
             </select>
           </label>
-          {b.live.simulated && (
+          {b.live.simulated && !b.live.support && (
             <div className="stack">
               {(b.live.waiting ? ["start"] : ["ida", "vuelta"]).map((dir) => (
                 <button
@@ -295,7 +295,9 @@ export function Drive({ bus: b }: { bus: Bus }) {
           </span>
           <strong>
             {m.here === m.support.stop
-              ? "En parada · Escaneá los QR"
+              ? m.support.count
+                ? "En parada · Escaneá los QR"
+                : "Confirmá la recogida"
               : m.eta?.[m.support.stop] != null
                 ? "Llegada estimada · " + eta(m.eta[m.support.stop])
                 : "Revisá tu ubicación y sentido"}

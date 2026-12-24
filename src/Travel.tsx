@@ -34,7 +34,8 @@ import {
   money,
   color,
 } from "./model";
-import { Select, Badge } from "./ui";
+import { useMicro } from "./App";
+import { Select, Badge, Modal } from "./ui";
 
 type Props = { data: Data; save: Save; busy: boolean };
 type Choice = {
@@ -980,15 +981,174 @@ function Scanner({
     </div>
   );
 }
+
+function Pickup({ bus, save, busy }: DriverProps) {
+  const support = bus.live.support!;
+  const { warning, clear } = useMicro();
+  const [minimized, hide] = useState(false);
+  const [camera, show] = useState(false);
+  const [code, type] = useState("");
+  const done = support.count === 0 && support.scanned > 0;
+  const ready =
+    !!bus.live.scan && support.arrived && !done && support.count > 0;
+  const validate = async (value: string) => {
+    show(false);
+    type(value);
+    if (!ready || !value.trim()) return;
+    if (
+      await save(
+        {
+          action: "redeem",
+          driver: bus.driver,
+          bus: bus.id,
+          code: value,
+          assignment: support.id,
+        },
+        "Pase validado · Sin nuevo cobro",
+      )
+    )
+      type("");
+  };
+  const close = () => {
+    hide(true);
+    show(false);
+  };
+  if (minimized)
+    return (
+      <button className="primary" onClick={() => hide(false)}>
+        Volver a la recogida · {support.name}
+      </button>
+    );
+  return (
+    <Modal title="Recogida de pasajeros" close={close}>
+      <div className="stack pickup">
+        <div className="arrivalCard">
+          <MapPin size={26} />
+          <div>
+            <strong>{support.name}</strong>
+            <small>
+              Micro {support.code} → {bus.code}
+            </small>
+          </div>
+        </div>
+        <div className="pickupCounts" role="status">
+          <span>
+            <b>{support.scanned}</b>Validados
+          </span>
+          <span>
+            <b>{support.count}</b>Pendientes
+          </span>
+        </div>
+        {done ? (
+          <p>
+            {support.remaining
+              ? "Completaste los cupos asignados. Administración debe enviar otra unidad para las personas restantes."
+              : "Todos los pases fueron validados."}{" "}
+            Confirmá cuando los pasajeros estén a bordo.
+          </p>
+        ) : (
+          <>
+            <small>
+              {bus.live.simulated
+                ? "El micro espera en la parada hasta que confirmés la recogida."
+                : "Mantené el micro detenido en la parada durante la recogida."}
+            </small>
+            {support.expired > 0 && (
+              <span className="warning">
+                Hay pases vencidos. Pedí al conductor de origen que los renueve.
+              </span>
+            )}
+            {ready ? (
+              camera ? (
+                <Scanner
+                  read={(value) => void validate(value)}
+                  close={() => show(false)}
+                />
+              ) : (
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    clear();
+                    show(true);
+                  }}
+                >
+                  <ScanLine size={19} />
+                  {support.scanned ? "Escanear siguiente QR" : "Escanear QR"}
+                </button>
+              )
+            ) : (
+              <span>
+                Esperando un pase vigente y la ubicación en la parada.
+              </span>
+            )}
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void validate(code);
+              }}
+            >
+              <label>
+                Código del pase
+                <input
+                  value={code}
+                  maxLength={18}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  placeholder="XXXXX XXXXX"
+                  onChange={(e) => type(e.target.value.toUpperCase())}
+                />
+              </label>
+              <button
+                type="submit"
+                className="lightBtn"
+                disabled={!ready || busy || !code.trim()}
+              >
+                Validar código
+              </button>
+            </form>
+          </>
+        )}
+        {warning && (
+          <span role="alert" className="warning">
+            {warning}
+          </span>
+        )}
+        <button
+          className={done ? "primary" : "lightBtn"}
+          disabled={!done || busy}
+          onClick={() =>
+            save(
+              {
+                action: "collected",
+                bus: bus.id,
+                source: support.source,
+                assignment: support.id,
+              },
+              "Recogida confirmada · Continuá el recorrido",
+            )
+          }
+        >
+          Confirmar recogida y continuar
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 export function DriverTravel(props: DriverProps) {
   const { data, bus, save, busy } = props;
   const [code, type] = useState(""),
     [camera, show] = useState(false),
     [done, success] = useState(false);
   const trips = data.trips.filter((t) => !t.ended && t.bus === bus.id);
+  const help = bus.live.support;
+  const pickup = help && (help.arrived || (help.scanned > 0 && !help.count));
   const ready = available(bus) && bus.live.scan;
   return (
     <div className="driverTrips">
+      {pickup && <Pickup key={help.id} {...props} />}
       {done && (
         <div className="driverCase">
           <div className="passOk" role="status">
@@ -1011,77 +1171,84 @@ export function DriverTravel(props: DriverProps) {
           ))}
         </>
       )}
-      <div className="driverCase">
-        <div>
-          <h3>Recibir a un pasajero</h3>
-          <small>
-            Validá el pase antes de continuar el viaje en el micro {bus.code}.
-          </small>
-        </div>
-        {ready ? (
-          <>
-            {camera ? (
-              <Scanner
-                read={(v) => {
-                  type(v);
-                  show(false);
-                  success(false);
-                }}
-                close={() => show(false)}
-              />
-            ) : (
-              <button className="lightBtn" onClick={() => show(true)}>
-                <ScanLine size={19} />
-                Escanear QR
-              </button>
-            )}
-            <form
-              className="checkPass"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (
-                  await save(
-                    { action: "redeem", driver: bus.driver, bus: bus.id, code },
-                    "Pase validado · Sin nuevo cobro",
-                  )
-                ) {
-                  type("");
-                  show(false);
-                  success(true);
-                  document.querySelector(".page")?.scrollTo(0, 0);
-                }
-              }}
-            >
-              <label>
-                Código del pase
-                <input
-                  value={code}
-                  placeholder="XXXXX XXXXX"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  maxLength={18}
-                  onChange={(e) => {
-                    type(e.target.value.toUpperCase());
+      {!pickup && (
+        <div className="driverCase">
+          <div>
+            <h3>Recibir a un pasajero</h3>
+            <small>
+              Validá el pase antes de continuar el viaje en el micro {bus.code}.
+            </small>
+          </div>
+          {ready ? (
+            <>
+              {camera ? (
+                <Scanner
+                  read={(v) => {
+                    type(v);
+                    show(false);
                     success(false);
                   }}
+                  close={() => show(false)}
                 />
-              </label>
-              <button
-                className="primary"
-                disabled={busy || !code.trim()}
-                type="submit"
+              ) : (
+                <button className="lightBtn" onClick={() => show(true)}>
+                  <ScanLine size={19} />
+                  Escanear QR
+                </button>
+              )}
+              <form
+                className="checkPass"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (
+                    await save(
+                      {
+                        action: "redeem",
+                        driver: bus.driver,
+                        bus: bus.id,
+                        code,
+                      },
+                      "Pase validado · Sin nuevo cobro",
+                    )
+                  ) {
+                    type("");
+                    show(false);
+                    success(true);
+                    document.querySelector(".page")?.scrollTo(0, 0);
+                  }
+                }}
               >
-                Validar pase
-              </button>
-            </form>
-          </>
-        ) : (
-          <small>
-            El escáner se habilita en la parada cuando hay un pase compatible y
-            espacio disponible.
-          </small>
-        )}
-      </div>
+                <label>
+                  Código del pase
+                  <input
+                    value={code}
+                    placeholder="XXXXX XXXXX"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    maxLength={18}
+                    onChange={(e) => {
+                      type(e.target.value.toUpperCase());
+                      success(false);
+                    }}
+                  />
+                </label>
+                <button
+                  className="primary"
+                  disabled={busy || !code.trim()}
+                  type="submit"
+                >
+                  Validar pase
+                </button>
+              </form>
+            </>
+          ) : (
+            <small>
+              El escáner se habilita en la parada cuando hay un pase compatible
+              y espacio disponible.
+            </small>
+          )}
+        </div>
+      )}
     </div>
   );
 }
